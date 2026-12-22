@@ -1,0 +1,45 @@
+PETUNJUK PUSH NOTIFIKASI STOK — PEMPEK AMAH ALFI V3.05 PATCH 15
+
+STATUS SERVER
+- Supabase Edge Function: send-stock-push.
+- Secret VAPID disimpan di Edge Function Secrets, bukan di frontend.
+- PUSH_FUNCTION_URL dan PUSH_SENDER_SECRET disimpan di Supabase Vault.
+- Tabel push_subscriptions menyimpan pendaftaran perangkat.
+- Trigger database memantau perubahan stok bahan_baku dan stok_produk_jadi.
+
+CARA MENDAFTARKAN SETIAP HP
+1. Buka URL aplikasi V2 melalui HTTPS di browser HP.
+2. Login sebagai akun pemilik.
+3. Buka menu Pengaturan.
+4. Tekan Aktifkan izin notifikasi dan pilih Izinkan.
+5. Tekan Daftarkan perangkat untuk Push.
+6. Ulangi langkah yang sama di setiap HP. Pendaftaran HP pertama tidak otomatis mendaftarkan HP kedua.
+
+ATURAN NOTIFIKASI
+- Aman → Menipis: stok mulai menipis.
+- Aman → Habis: stok habis.
+- Menipis → Habis: stok habis.
+- Menipis → Aman: stok sudah aman kembali.
+- Habis → Aman: stok sudah diisi kembali.
+- Habis → Menipis: stok bertambah tetapi masih di bawah minimum.
+- Tidak ada notifikasi berulang jika status tidak berubah.
+
+BATAS MINIMUM
+- Bahan baku: kolom public.bahan_baku.stok_minimum.
+- Produk jadi: kolom public.stok_produk_jadi.stok_minimum.
+- Minimum produk jadi diatur melalui menu Atur Minimum aplikasi.
+
+PENGUJIAN
+1. Pastikan semua HP yang ingin menerima push sudah terdaftar.
+2. Pilih satu bahan/produk uji yang perubahan stoknya memang aman dilakukan.
+3. Lakukan perubahan stok melalui alur aplikasi yang benar, bukan dengan mengubah data produksi/penjualan sembarangan.
+4. Periksa apakah semua HP menerima notifikasi status baru.
+5. Uji pengisian kembali untuk memastikan status Aman juga mengirim notifikasi.
+
+CATATAN KEAMANAN
+- Jangan menaruh atau membagikan VAPID PRIVATE KEY, PUSH_SENDER_SECRET, maupun Supabase service_role key.
+- VAPID PUBLIC KEY di config.js memang digunakan di browser.
+- Jika notifikasi belum muncul, periksa izin browser/OS, koneksi internet, dan pendaftaran perangkat.
+
+FILE SQL
+File 09_trigger_notifikasi_perubahan_stok.sql menyimpan definisi fungsi/trigger yang saat ini sudah dipasang pada database. Trigger dibuat dengan pemeriksaan keberadaan agar tidak dibuat dua kali. Jalankan hanya jika memang sedang memulihkan/menyiapkan database lain, setelah meninjau konfigurasi proyek.
