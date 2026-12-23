@@ -1174,7 +1174,7 @@
     const PREF_KEY = "amah_penjualan_v2_prefs_v1";
     let salesPrefs = {}; try { salesPrefs = JSON.parse(localStorage.getItem(PREF_KEY) || "{}") || {}; } catch (_) { salesPrefs = {}; }
     const saveSalesPrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(salesPrefs)); } catch (_) {} };
-    page.innerHTML = `<div class="panel"><div class="panel-head"><h2>Paket cepat</h2><span class="muted" style="font-size:11px">Ketuk kartu untuk menambah ke penjualan · ✎ untuk ganti paket</span></div><div id="v2Slots" class="paket-slot-grid"></div></div>
+    page.innerHTML = `<div class="panel"><div class="panel-head"><h2>Paket cepat</h2><span class="muted" style="font-size:11px">Ketuk kartu untuk menambah ke penjualan, atau “Ganti” untuk ubah paket</span></div><div id="v2Slots" class="paket-slot-grid"></div></div>
       <div class="panel"><h2>Catat penjualan</h2><form id="v2Form">
       <div class="two-col"><label>Kanal<select name="kanal"><option value="langsung">Langsung / Offline</option><option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option></select></label>
       <label>Catatan (opsional)<input name="catatan" maxlength="500"></label></div>
@@ -1270,8 +1270,8 @@
         <div class="list-row"><span>Estimasi laba bersih</span><b class="${laba < 0 ? "red-text" : ""}">${rupiah(laba)}</b></div><small class="muted">Nilai final dihitung database.</small>`;
     };
     $("#v2AddPaket").onclick = () => newLine("paket"); $("#v2AddProduk").onclick = () => newLine("produk");
-    // ---- Kartu paket cepat: 8 slot, bisa diganti dengan paket aktif dari menu Paket & Kemasan (disimpan per perangkat) ----
-    const SLOT_KEY = "amah_penjualan_slots_v1", SLOT_N = 8, aktif = () => paket.filter(p => p.aktif);
+    // ---- Kartu paket cepat: 12 slot, bisa diganti dengan paket aktif dari menu Paket & Kemasan (disimpan per perangkat) ----
+    const SLOT_KEY = "amah_penjualan_slots_v1", SLOT_N = 12, aktif = () => paket.filter(p => p.aktif);
     let slots; try { slots = JSON.parse(localStorage.getItem(SLOT_KEY) || "null"); } catch (_) { slots = null; }
     if (!Array.isArray(slots)) slots = aktif().slice(0, SLOT_N).map(p => String(p.id));
     slots = Array.from({ length: SLOT_N }, (_, i) => { const id = slots[i]; return id && aktif().some(p => String(p.id) === String(id)) ? String(id) : ""; });
@@ -1281,11 +1281,11 @@
     const drawSlots = () => {
       $("#v2Slots").innerHTML = slots.map((id, i) => {
         const p = id ? paket.find(x => String(x.id) === String(id)) : null;
-        const head = `<div class="slot-head"><span>Slot ${i + 1}</span><button type="button" class="slot-edit" data-edit="${i}" title="Ganti paket" aria-label="Ganti paket slot ${i + 1}">✎</button></div>`;
+        const head = `<div class="slot-head"><span>Slot ${i + 1}</span><button type="button" class="slot-edit" data-edit="${i}" title="Ganti paket" aria-label="Ganti paket slot ${i + 1}">Ganti</button></div>`;
         if (editSlot === i) return `<article class="paket-slot">${head}<select data-slotsel="${i}"><option value="">Kosongkan slot</option>${aktif().map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? "selected" : ""}>${esc(x.nama)}</option>`).join("")}</select></article>`;
         if (!p) return `<article class="paket-slot empty">${head}<button type="button" class="slot-pick" data-edit="${i}"><strong>+ Pilih paket</strong><small>Slot kosong</small></button></article>`;
         const t = tersedia(p.id);
-        return `<article class="paket-slot">${head}<button type="button" class="slot-pick" data-pick="${p.id}"><strong>${esc(p.nama)}</strong><small>${hargaStd(p) > 0 ? rupiah(hargaStd(p)) : "Harga belum diatur"} · ${t === null ? "komponen kosong" : `tersedia ${fmt(t)}`}</small></button></article>`;
+        return `<article class="paket-slot">${head}<button type="button" class="slot-pick" data-pick="${p.id}"><strong>${esc(p.nama)}</strong><span class="slot-price">${hargaStd(p) > 0 ? rupiah(hargaStd(p)) : "Harga belum diatur"}</span><span class="slot-stock${t === null || t < 5 ? " low" : ""}">${t === null ? "Komponen kosong" : `Tersedia ${fmt(t)}`}</span></button></article>`;
       }).join("");
     };
     const addPaketLine = id => {

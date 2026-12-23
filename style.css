@@ -338,3 +338,31 @@ tbody tr:hover{background:#fafcf9}
 .cash-dashboard-panel strong{display:block;margin:5px 0;font:800 30px Manrope;color:#205b3b;letter-spacing:-.7px}
 .cash-dashboard-panel small{display:block;color:#738078;font-size:11px;line-height:1.6}
 @media(max-width:800px){.cash-dashboard-panel{align-items:flex-start;flex-direction:column}.cash-dashboard-panel strong{font-size:26px}}
+
+
+/* Tampilan baru: hijau & emas, 12 slot paket cepat */
+:root{--green:#14503b;--green2:#1d664c;--cream:#f3f6f2;--ink:#17251f;--muted:#52645b;--line:#e1e9e3}
+.sidebar{background:#0f3d2e;overflow-y:auto}
+.brand b{color:#f2b63c;font-size:19px}
+.nav-item{font-weight:600}
+.nav-item.active,.nav-item.active:hover{background:#fff;color:#0f3d2e}
+.pill{background:#f2b63c;color:#17251f}
+.topbar h1{font-size:30px;font-weight:800}
+.panel,.stat{border-radius:18px}
+.primary{border-radius:14px}
+.paket-slot-grid{gap:14px}
+.paket-slot{display:flex;flex-direction:column;background:#fff;border:2px solid var(--line);border-top:8px solid #f2b63c;border-radius:18px;padding:10px 14px 14px}
+.paket-slot:nth-child(4n+2){border-top-color:#b83a26}
+.paket-slot:nth-child(4n+3){border-top-color:#14503b}
+.paket-slot:nth-child(4n){border-top-color:#8a4b24}
+.paket-slot:hover{border-left-color:#14503b;border-right-color:#14503b;border-bottom-color:#14503b}
+.paket-slot.empty{border-style:dashed;border-top:2px dashed #b9c9be}
+.paket-slot .slot-head{letter-spacing:0;text-transform:none;font-size:12px}
+.paket-slot .slot-edit{width:auto;height:32px;padding:0 10px;font-size:12px;font-weight:700}
+.slot-pick{flex:1}
+.slot-pick strong{font-size:16px}
+.slot-price{display:block;font:800 21px Manrope,sans-serif;color:var(--green);margin:6px 0 8px}
+.slot-stock{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:10px;background:#dcefe3;color:#14503b}
+.slot-stock.low{background:#ffe8cc;color:#8a3d00}
+@media(max-width:1100px){.paket-slot-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){.paket-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sidebar{overflow:visible}.slot-price{font-size:18px}}

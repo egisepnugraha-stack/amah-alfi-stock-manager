@@ -343,3 +343,8 @@ Catatan:
 - Preferensi tersimpan di browser/perangkat yang digunakan (localStorage), bukan lintas perangkat.
 - Tidak ada perubahan skema database, RPC, atau RLS.
 - Tetap lakukan uji transaksi di Supabase sebelum digunakan operasional.
+
+PATCH23 — TAMPILAN BARU & 12 SLOT PAKET CEPAT
+- Paket cepat di Penjualan menjadi 12 slot; pilihan 8 slot lama tetap tersimpan.
+- Warna menu samping dan kartu paket diperbarui.
+- Cache PWA: amah-alfi-shell-v3-05-p23-slot12. Tidak ada perubahan database.
