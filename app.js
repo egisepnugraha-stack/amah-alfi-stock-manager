@@ -549,7 +549,7 @@
     const recipeCards = resep.map(r => {
       const composition = recipeComposition(r), version = latestVersion(r.id);
       const rows = composition.map(d => `<div class="list-row"><span>${esc(d.nama_bahan || bahan.find(x => Number(x.id) === Number(d.bahan_id))?.nama || "Bahan tidak ditemukan")}</span><b>${fmt(d.jumlah)} ${unitLabel(d.satuan)}</b></div>`).join("");
-      return `<details class="recipe"><summary>${esc(r.nama_produk)} <small>${composition.length} bahan · v${version?.nomor_versi || 1}</small></summary><div class="recipe-actions">${isOwner() ? `<button class="text-btn" data-edit-recipe="${r.id}">Edit resep</button>` : ""}</div>${rows || `<p class="muted">Komposisi belum tersedia.</p>`}</details>`;
+      return `<details class="recipe"><summary>${esc(r.nama_produk)} <small>${composition.length} bahan · v${version?.nomor_versi || 1}</small></summary><div class="recipe-actions">${isOwner() ? `<button class="text-btn" data-edit-recipe="${r.id}">Edit resep</button><button class="text-btn" data-delete-recipe="${r.id}">Hapus resep</button>` : ""}</div>${rows || `<p class="muted">Komposisi belum tersedia.</p>`}</details>`;
     }).join("");
     $("#resepPage").innerHTML = `${isOwner() ? `<div class="panel panel-head"><div><h2>Pengelolaan resep</h2><p class="muted">Setiap penyimpanan membuat versi baru. Riwayat produksi lama tidak ikut berubah.</p></div><button id="newRecipeBtn" class="primary">+ Tambah resep</button></div>` : ""}
       <div class="panel"><h2>Daftar resep</h2>${recipeCards || `<p class="muted">Belum ada resep.</p>`}</div>
@@ -557,7 +557,18 @@
     if (isOwner()) {
       $("#newRecipeBtn").onclick = () => openRecipeEditor(null);
       $("#resepPage").querySelectorAll("[data-edit-recipe]").forEach(btn => btn.onclick = () => openRecipeEditor(Number(btn.dataset.editRecipe)));
+      $("#resepPage").querySelectorAll("[data-delete-recipe]").forEach(btn => btn.onclick = () => deleteRecipe(Number(btn.dataset.deleteRecipe)));
     }
+  }
+  async function deleteRecipe(recipeId) {
+    if (!isOwner()) { msg("Hanya pemilik yang dapat menghapus resep.", true); return; }
+    const r = resep.find(x => Number(x.id) === Number(recipeId));
+    if (!r) { msg("Resep tidak ditemukan. Muat ulang halaman lalu coba lagi.", true); return; }
+    if (!confirm(`Hapus resep “${r.nama_produk}”?\n\nResep yang sudah dipakai dalam produksi atau masih terhubung ke produk/varian akan ditolak penghapusannya. Riwayat produksi dan transaksi tidak akan dihapus.`)) return;
+    const { data, error } = await db.rpc("hapus_resep_aman", { p_resep_id: recipeId });
+    if (error) { msg(error.message || "Resep gagal dihapus.", true); return; }
+    await loadAll(); renderRecipes();
+    msg(typeof data === "string" && data ? data : `Resep “${r.nama_produk}” berhasil dihapus.`);
   }
   function openRecipeEditor(recipeId) {
     const r = recipeId == null ? null : resep.find(x => Number(x.id) === Number(recipeId));
