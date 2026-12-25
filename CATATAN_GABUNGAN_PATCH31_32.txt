@@ -1,9 +1,0 @@
-GABUNGAN PATCH31 + PATCH32
-
-Basis arsip: file ZIP yang diberikan pengguna.
-Logika aplikasi: app.js dari Patch32 revisi, mencakup Cuko otomatis 20 ml untuk setiap pempek pcs satuan di luar paket dan harga paket multi-kanal.
-Harga paket: harga offline dan harga GoFood/GrabFood/ShopeeFood disimpan manual per paket. Perubahan persentase komisi hanya memengaruhi hitungan komisi/laba, tidak mengubah harga jual tersimpan. Harga kanal yang belum diisi dianggap belum diatur.
-
-Tampilan: style.css, index.html, config.js, ikon, dan manifest dipertahankan persis dari ZIP unggahan. Tidak ada redesign CSS. Form pengaturan harga baru ditambahkan pada alur pengelolaan paket sebagai kontrol fungsional.
-
-PENTING: Pastikan migrasi SQL Patch31 dan Patch32 sudah diterapkan pada Supabase sebelum memakai fitur terkait. Jangan mengganti config.js karena berisi pengaturan koneksi proyek.
