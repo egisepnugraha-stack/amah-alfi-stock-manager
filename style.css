@@ -366,3 +366,36 @@ tbody tr:hover{background:#fafcf9}
 .slot-stock.low{background:#ffe8cc;color:#8a3d00}
 @media(max-width:1100px){.paket-slot-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:800px){.paket-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sidebar{overflow:visible}.slot-price{font-size:18px}}
+
+/* Patch 38: kartu dashboard berwarna; area Penjualan tidak disentuh */
+.dashboard-slot-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.dashboard-slot{min-height:112px;padding:13px 14px 12px;border:0;border-radius:12px;color:#fff;box-shadow:0 5px 13px rgba(25,42,65,.13)}
+.dashboard-slot::after{content:attr(data-icon);position:absolute;right:12px;top:50%;bottom:auto;transform:translateY(-35%);font-size:48px;line-height:1;opacity:.14;filter:grayscale(1);pointer-events:none;z-index:0}
+.dashboard-slot .slot-head{position:relative;z-index:1;color:rgba(255,255,255,.86);margin-bottom:8px}
+.dashboard-slot .slot-head>span{font-size:9px}
+.dashboard-slot .slot-edit{background:rgba(255,255,255,.19);color:#fff;border:1px solid rgba(255,255,255,.25);width:25px;height:23px}
+.dashboard-slot>span{position:relative;z-index:1;color:rgba(255,255,255,.9);font-size:11px;line-height:1.35;min-height:29px;max-width:90%}
+.dashboard-slot>strong{position:relative;z-index:1;color:#fff;font-size:clamp(17px,1.55vw,23px);line-height:1.2;margin:5px 0 4px}
+.dashboard-slot>small{position:relative;z-index:1;color:rgba(255,255,255,.78);font-size:9px;max-width:92%;line-height:1.35}
+.dashboard-slot-color-0{background:linear-gradient(135deg,#1264bd,#267ed5)}
+.dashboard-slot-color-1{background:linear-gradient(135deg,#32834c,#51a85e)}
+.dashboard-slot-color-2{background:linear-gradient(135deg,#138ac5,#28add9)}
+.dashboard-slot-color-3{background:linear-gradient(135deg,#5436a6,#7653ca)}
+.dashboard-slot-color-4{background:linear-gradient(135deg,#e47712,#f39a25)}
+.dashboard-slot-color-5{background:linear-gradient(135deg,#bd3434,#df5550)}
+.dashboard-slot-color-6{background:linear-gradient(135deg,#087b8b,#13a3a4)}
+.dashboard-slot-color-7{background:linear-gradient(135deg,#246a42,#38945a)}
+.dashboard-slot.is-negative{background:linear-gradient(135deg,#f4f6f8,#e2e8ee);border:1px solid #cbd5df;color:#263746}
+.dashboard-slot.is-negative .slot-head{color:#536575}
+.dashboard-slot.is-negative .slot-edit{background:#ffffff;color:#425466;border:1px solid #cbd5df}
+.dashboard-slot.is-negative>span{color:#536575}
+.dashboard-slot.is-negative>strong{color:#c62828}
+.dashboard-slot.is-negative>small{color:#536575}
+.dashboard-slot.is-negative::after{opacity:.08;filter:grayscale(1)}
+@media(max-width:1100px){.dashboard-slot-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:800px){.dashboard-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.dashboard-slot{min-height:108px;padding:11px}.dashboard-slot>strong{font-size:clamp(16px,4vw,21px)}}
+
+
+/* Patch42: kontrol tampil/sembunyi rincian pada setiap kategori laporan */
+.report-toggle-actions { margin: 12px 0; }
+.report-toggle-actions button[aria-expanded="true"] { background: #e8f4ef; color: #174b3b; }
