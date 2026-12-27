@@ -1287,7 +1287,9 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
   }
   function paketEditor(id) {
     const p = id ? paket.find(x => Number(x.id) === Number(id)) : null, box = $("#paketEditor");
-    const bahanOpts = sel => bahan.filter(b => (b.kategori_stok || "bahan_baku") === "bahan_baku" || Number(sel) === Number(b.id)).map(b => `<option value="${b.id}" ${Number(sel) === Number(b.id) ? "selected" : ""}>${esc(b.nama)} (stok ${displayStock(b.jumlah, b.satuan)})</option>`).join("");
+    const kategoriKomponen = { bahan_baku: "Bahan Baku", kemasan: "Bahan Kemasan", perlengkapan_penjualan: "Perlengkapan Penjualan" };
+    const kategoriBahan = b => b?.kategori_stok || (b?.is_kemasan ? "kemasan" : "bahan_baku");
+    const bahanOpts = (kategori, sel) => bahan.filter(b => kategoriBahan(b) === kategori || Number(sel) === Number(b.id)).map(b => `<option value="${b.id}" ${Number(sel) === Number(b.id) ? "selected" : ""}>${esc(b.nama)} (stok ${displayStock(b.jumlah, b.satuan)})</option>`).join("");
     const prodOpts = sel => produk.filter(x => x.aktif !== false).map(x => `<option value="${x.id}" ${Number(sel) === Number(x.id) ? "selected" : ""}>${esc(x.nama_produk)} (${esc(x.satuan_jual)})</option>`).join("");
     box.innerHTML = `<div class="panel"><h2>${p ? "Ubah paket" : "Paket baru"}</h2><form id="paketForm"><div class="two-col"><label>Nama paket<input name="nama" required maxlength="60" value="${esc(p?.nama || "")}"></label><label>Harga offline (Rp)<input name="harga" type="text" inputmode="numeric" value="${p?.harga_standar ?? 0}"></label></div>
       <div class="panel"><h3>Harga jual per platform</h3><p class="muted">Isi harga jual yang ingin kamu pasang di masing-masing aplikasi. Harga ini disimpan tetap. Perubahan komisi tidak akan mengubahnya.</p><div class="three-col">${kanalPlatform.map(k => { const row = hargaPaketKanal.find(x => Number(x.paket_id)===Number(p?.id) && x.kanal===k); return `<label>${namaKanal[k]} (Rp)<input name="harga_${k}" type="text" inputmode="numeric" placeholder="Wajib diisi" value="${row && row.harga_manual != null ? row.harga_manual : ""}" required></label>`; }).join("")}</div></div>
@@ -1297,12 +1299,14 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     box.querySelectorAll('#paketForm input[name^="harga_"]').forEach(bindMoneyInput);
     bindMoneyInput(box.querySelector('#paketForm [name="harga"]'));
     const rows = $("#kompRows");
-    const add = k => { const d = document.createElement("div"); d.className = "komp-row komp-row3"; const src0 = k?.bahan_id ? "bahan" : "produk";
-      d.innerHTML = `<label>Sumber<select class="k-src"><option value="produk" ${src0 === "produk" ? "selected" : ""}>Produk Jadi</option><option value="bahan" ${src0 === "bahan" ? "selected" : ""}>Stok Bahan</option></select></label><label>Komponen<select class="k-prod"></select></label><label><span class="k-jml-label">Jumlah</span><input class="k-jml" type="text" inputmode="decimal" autocomplete="off" value="${k?.jumlah ?? 1}"></label><button type="button" class="remove-row" title="Hapus">×</button>`;
-      const setLabel = () => { const src = d.querySelector(".k-src").value, b = src === "bahan" ? bahan.find(x => Number(x.id) === Number(d.querySelector(".k-prod").value)) : null;
-        d.querySelector(".k-jml-label").textContent = src === "bahan" ? `Jumlah (${unitLabel(b?.satuan || "")})` : "Jumlah (Cuko dalam ml)"; };
+    const add = k => { const d = document.createElement("div"); d.className = "komp-row komp-row3";
+      const savedBahan = k?.bahan_id ? bahan.find(x => Number(x.id) === Number(k.bahan_id)) : null;
+      const src0 = k?.bahan_id ? kategoriBahan(savedBahan) : "produk";
+      d.innerHTML = `<label>Sumber<select class="k-src"><option value="produk" ${src0 === "produk" ? "selected" : ""}>Produk Jadi</option><option value="bahan_baku" ${src0 === "bahan_baku" ? "selected" : ""}>Bahan Baku</option><option value="kemasan" ${src0 === "kemasan" ? "selected" : ""}>Bahan Kemasan</option><option value="perlengkapan_penjualan" ${src0 === "perlengkapan_penjualan" ? "selected" : ""}>Perlengkapan Penjualan</option></select></label><label>Komponen<select class="k-prod"></select></label><label><span class="k-jml-label">Jumlah</span><input class="k-jml" type="text" inputmode="decimal" autocomplete="off" value="${k?.jumlah ?? 1}"></label><button type="button" class="remove-row" title="Hapus">×</button>`;
+      const setLabel = () => { const src = d.querySelector(".k-src").value, b = src !== "produk" ? bahan.find(x => Number(x.id) === Number(d.querySelector(".k-prod").value)) : null;
+        d.querySelector(".k-jml-label").textContent = src !== "produk" ? `Jumlah (${unitLabel(b?.satuan || "")})` : "Jumlah (Cuko dalam ml)"; };
       const fillRow = keepSel => { const src = d.querySelector(".k-src").value;
-        d.querySelector(".k-prod").innerHTML = src === "bahan" ? bahanOpts(keepSel ? k?.bahan_id : "") : prodOpts(keepSel ? k?.produk_id : ""); setLabel(); };
+        d.querySelector(".k-prod").innerHTML = src === "produk" ? prodOpts(keepSel ? k?.produk_id : "") : bahanOpts(src, keepSel ? k?.bahan_id : ""); setLabel(); };
       d.querySelector(".k-src").onchange = () => fillRow(false); d.querySelector(".k-prod").onchange = setLabel;
       fillRow(true);
       d.querySelector(".remove-row").onclick = () => d.remove(); rows.appendChild(d); };
@@ -1322,7 +1326,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       if (hargaKanal.some(x => !String(f.elements[`harga_${x.kanal}`].value || "").trim() || !Number.isFinite(x.nilai) || x.nilai <= 0)) { msg("Isi harga jual lebih dari nol untuk GoFood, GrabFood, dan ShopeeFood. Harga tidak dihitung otomatis.", true); return; }
       const num = v => { const t = String(v ?? "").trim().replace(/\s/g, "").replace(",", "."); return /^\d*\.?\d+$|^\d+\.$/.test(t) ? Number(t) : NaN; };
       const komponen = [...rows.querySelectorAll(".komp-row")].map(r => { const src = r.querySelector(".k-src").value, id = Number(r.querySelector(".k-prod").value), jumlah = num(r.querySelector(".k-jml").value);
-        return src === "bahan" ? { sumber: "bahan", bahan_id: id, jumlah } : { sumber: "produk", produk_id: id, jumlah }; });
+        return src === "produk" ? { sumber: "produk", produk_id: id, jumlah } : { sumber: "bahan", bahan_id: id, jumlah }; });
       if (!komponen.length || komponen.some(k => !(k.jumlah > 0) || !(k.bahan_id || k.produk_id))) { msg("Isi minimal satu komponen yang dipilih dengan jumlah lebih dari nol.", true); return; }
       if (new Set(komponen.map(k => k.sumber + ":" + (k.bahan_id || k.produk_id))).size !== komponen.length) { msg("Komponen yang sama cukup satu baris.", true); return; }
       const bad = komponen.find(k => k.sumber === "bahan" && (!dec(k.jumlah, 3) || (["butir", "pcs"].includes(bahan.find(x => Number(x.id) === k.bahan_id)?.satuan) && !Number.isInteger(k.jumlah))));
@@ -1363,7 +1367,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       <div class="two-col"><label>Kantong plastik luar<select id="v2OuterBag"><option value="auto">Otomatis</option><option value="">Tidak digunakan</option>${kantongList.map(b => `<option value="${b.id}">${esc(b.nama)}</option>`).join("")}</select><small class="muted">Ukuran dipilih otomatis dari jumlah dus. Bisa diganti jika diperlukan.</small></label><div id="v2AutoPackagingInfo" class="muted" style="align-self:center">Plastik cuko, timun, dan sambal dihitung otomatis dari isi paket.</div></div>
       <div class="two-col"><label>Diskon total (Rp)<input name="diskon" type="text" inputmode="numeric" value="${esc(String(salesPrefs.diskon ?? "0"))}"></label><label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label></div>
       <div class="preview" id="v2Preview"></div>
-      <div class="editor-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button><span class="muted">Stok produk, Cuko otomatis, dus, mie/timun/sambal, plastik, sendok, dan kantong luar dipotong atomik. Transaksi ditolak bila stok kurang.</span></div></form></div>
+      <div class="editor-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button><span class="muted">Stok produk, Cuko otomatis, dus, perlengkapan per dus, plastik, sendok, dan kantong luar dipotong atomik. Transaksi ditolak bila stok kurang.</span></div></form></div>
       <div class="panel"><h2>Riwayat penjualan (30 terakhir)</h2><div id="v2Hist" class="muted">Memuat...</div></div>`;
     const f = $("#v2Form");
     const qtyBase = L => { const q = Number(L.qty) || 0; return L.tipe === "produk" && isMl(prodById(L.ref)) && L.unit === "botol" ? q * 1000 : q; };
@@ -1387,6 +1391,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     }, 0);
     const cukoProduct = () => produk.find(p => p.aktif !== false && isMl(p) && /cuko/i.test(p.nama_produk || ""));
     const normName = v => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const bahanNamed = name => bahan.find(b => normName(b.nama) === normName(name));
     const kemasanNamed = name => bahan.find(b => b.is_kemasan && normName(b.nama) === normName(name));
     const directPempekQty = () => lines.reduce((n, L) => {
       if (L.tipe !== "produk" || !L.ref) return n;
@@ -1445,19 +1450,30 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
           if (parts.some(k => k.produk_id != null && /cuko/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticCuko, qty);
           if (parts.some(k => k.produk_id != null && /sambal/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticSambal, qty);
           if (parts.some(k => k.bahan_id != null && /timun/i.test(bahan.find(b => Number(b.id) === Number(k.bahan_id))?.nama || ""))) add(plasticTimun, qty);
+          // Sendok otomatis mengikuti jumlah pempek pcs dalam paket: 1 sendok per 4 pcs.
+          const pempekPcsDalamPaket = parts.reduce((n, part) => {
+            if (part.produk_id == null) return n;
+            const product = prodById(part.produk_id);
+            return n + (product?.satuan_jual === "pcs" ? Math.max(0, Number(part.jumlah) || 0) : 0);
+          }, 0);
+          const sendokPaketQty = Math.floor(pempekPcsDalamPaket / 4) * qty;
+          if (sendokPaketQty > 0) add(sendok, sendokPaketQty);
         } else {
           const product = prodById(L.ref);
           if (/cuko/i.test(product?.nama_produk || "")) directCuko = true;
         }
       });
-      // Pempek satuan: mulai 4 pcs mendapat dus + mie/timun/sambal per dus.
+      // Pempek satuan: mulai 4 pcs mendapat dus dan perlengkapan per dus.
+      // Mie Kuning, Timun, dan Gas 3 kg memakai satuan gram: masing-masing 50 g/dus.
+      // Sambal tetap mengikuti aturan lama: 1 pcs/dus.
       // Plastik pendamping dan sendok dihitung per set: 4-7=1, 8-11=2, dst.
       const dusQty = directPempekDusQty(), setQty = directPempekSetQty();
       if (dusQty > 0) {
         add(kemasanNamed("Dus Kotak"), dusQty);
-        add(kemasanNamed("Mie"), dusQty);
-        add(kemasanNamed("Timun"), dusQty);
-        add(kemasanNamed("Sambal"), dusQty);
+        add(bahanNamed("Mie Kuning"), 50 * dusQty);
+        add(bahanNamed("Timun"), 50 * dusQty);
+        add(bahanNamed("Gas 3 kg") || bahanNamed("Gas3kg") || bahanNamed("Gas 3kg"), 50 * dusQty);
+        add(bahanNamed("Sambal"), dusQty);
       }
       if (setQty > 0) {
         add(plasticMie, setQty);
@@ -1540,13 +1556,13 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       Object.entries(autoKm).forEach(([id, qty]) => { kmNeed[id] = (kmNeed[id] || 0) + Number(qty); });
       const shortKm = Object.entries(kmNeed).filter(([id, n]) => n > Number(bahan.find(x => Number(x.id) === Number(id))?.jumlah || 0) + 1e-9);
       renderOuterBagControl();
-      const autoKmInfo = Object.entries(autoKm).map(([id, qty]) => `${esc(bahan.find(x => Number(x.id) === Number(id))?.nama || "Kemasan")}: ${fmt(qty)} pcs`);
+      const autoKmInfo = Object.entries(autoKm).map(([id, qty]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return `${esc(b?.nama || "Perlengkapan")}: ${displayStock(qty, b?.satuan || "")}`; });
       $("#v2AutoPackagingInfo").innerHTML = autoKmInfo.length ? `Otomatis terpakai: ${autoKmInfo.join(" · ")}` : "Perlengkapan pempek satuan: dus dan isi per dus; plastik dan sendok per set 4 pcs.";
       const bn = bahanNeeds(), shortBh = Object.entries(bn).filter(([id, n]) => n > Number(bahan.find(x => Number(x.id) === Number(id))?.jumlah || 0) + 1e-9);
       const notices = [];
       if (shortBh.length) notices.push(shortBh.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return `Stok bahan ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0, b?.satuan || "")}, dibutuhkan ${displayStock(n, b?.satuan || "")}.`; }).join("<br>"));
       if (short.length) notices.push(`${short.map(([id, n]) => `Stok ${esc(prodById(id)?.nama_produk)} kurang: tersedia ${fmt(stokOf(id)?.jumlah)}, dibutuhkan ${fmt(n)} ${esc(prodById(id)?.satuan_jual || "")}.`).join("<br>")}<br>Pilih produk pengganti atau kurangi jumlah.`);
-      if (shortKm.length) notices.push(`${shortKm.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return `Stok kemasan ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0,b?.satuan || "")}, dibutuhkan ${fmt(n)} ${esc(b?.satuan || "")}.`; }).join("<br>")}`);
+      if (shortKm.length) notices.push(`${shortKm.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); const kategori = b?.kategori_stok || (b?.is_kemasan ? "kemasan" : "bahan_baku"); const label = kategori === "kemasan" ? "Stok kemasan" : kategori === "perlengkapan_penjualan" ? "Stok perlengkapan" : "Stok bahan"; return `${label} ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0,b?.satuan || "")}, dibutuhkan ${displayStock(n, b?.satuan || "")}.`; }).join("<br>")}`);
       $("#v2Short").innerHTML = notices.length ? `<div class="notice error">${notices.join("<br>")}</div>` : "";
       const subtotal = lines.reduce((n, L) => n + qtyBase(L) * lineHargaValue(L), 0);
       const hppP = Object.entries(m).reduce((n, [id, q]) => n + Math.max(q, 0) * Number(stokOf(id)?.hpp_rata_rata || 0), 0);
