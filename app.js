@@ -1149,9 +1149,9 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
   const localISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const stokOf = id => stokJadi.find(x => Number(x.produk_id) === Number(id));
   const hargaStd = o => Number(o?.harga_standar || 0);
-  const kanalPlatform = ["gofood", "grabfood", "shopeefood"];
-  const namaKanal = { gofood: "GoFood", grabfood: "GrabFood", shopeefood: "ShopeeFood" };
-  let komisiPlatform = { gofood: 0, grabfood: 0, shopeefood: 0 }, hargaPaketKanal = [];
+  const kanalPlatform = ["gofood", "grabfood", "shopeefood", "tiktokshop"];
+  const namaKanal = { gofood: "GoFood", grabfood: "GrabFood", shopeefood: "ShopeeFood", tiktokshop: "TikTok Shop" };
+  let komisiPlatform = { gofood: 0, grabfood: 0, shopeefood: 0, tiktokshop: 0 }, hargaPaketKanal = [];
   const komisiUntuk = kanal => Number(komisiPlatform[kanal] || 0);
   const hargaPaketUntuk = (p, kanal) => {
     if (!p) return 0;
@@ -1165,7 +1165,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       db.from("paket_harga_kanal").select("paket_id,kanal,harga_manual")
     ]);
     if (c.error || h.error) throw new Error("Pengaturan harga kanal gagal dimuat: " + (c.error || h.error).message);
-    komisiPlatform = { gofood: 0, grabfood: 0, shopeefood: 0 };
+    komisiPlatform = { gofood: 0, grabfood: 0, shopeefood: 0, tiktokshop: 0 };
     (c.data || []).forEach(x => { komisiPlatform[x.kanal] = Number(x.persentase); });
     hargaPaketKanal = h.data || [];
   }
@@ -1350,8 +1350,8 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     page.innerHTML = `<div class="panel"><h2>Komisi platform</h2><p class="muted">Atur satu kali di sini. Berlaku untuk semua paket dan tersimpan di Supabase, jadi sama di HP dan komputer.</p><form id="komisiPlatformForm"><div class="three-col">${kanalPlatform.map(k => `<label>${namaKanal[k]} (%)<input name="${k}" type="number" min="0" max="99.99" step="0.01" value="${komisiUntuk(k)}" required></label>`).join("")}</div><button class="primary" type="submit">Simpan komisi platform</button></form></div>
       <div class="panel panel-head"><div><h2>Paket penjualan</h2><p class="muted">Setiap paket memiliki harga offline dan harga jual tersendiri untuk tiap platform. Komisi hanya untuk menghitung potongan dan laba; tidak pernah mengubah harga jual.</p></div><button class="primary" id="newPaketBtn">+ Paket baru</button></div>
       <div id="paketEditor"></div>
-      <div class="panel"><div class="table-wrap"><table><thead><tr><th>Paket</th><th>Komposisi</th><th>Offline</th><th>GoFood</th><th>GrabFood</th><th>ShopeeFood</th><th></th></tr></thead><tbody>
-      ${paket.map(p => `<tr><td><b>${esc(p.nama)}</b>${p.aktif ? "" : ' <span class="tag amber">Nonaktif</span>'}</td><td style="white-space:normal">${kom(p.id)}</td><td>${Number(p.harga_standar) > 0 ? rupiah(p.harga_standar) : '<span class="red-text">belum diisi</span>'}</td>${kanalPlatform.map(k => { const h = hargaPaketUntuk(p,k); return `<td>${h > 0 ? rupiah(h) : '<span class="red-text">belum diatur</span>'}<small class="muted">manual</small></td>`; }).join("")}<td><button class="text-btn" data-edit-paket="${p.id}">Ubah</button></td></tr>`).join("") || `<tr><td colspan="7">Belum ada paket.</td></tr>`}</tbody></table></div></div>
+      <div class="panel"><div class="table-wrap"><table><thead><tr><th>Paket</th><th>Komposisi</th><th>Offline</th><th>GoFood</th><th>GrabFood</th><th>ShopeeFood</th><th>TikTok Shop</th><th></th></tr></thead><tbody>
+      ${paket.map(p => `<tr><td><b>${esc(p.nama)}</b>${p.aktif ? "" : ' <span class="tag amber">Nonaktif</span>'}</td><td style="white-space:normal">${kom(p.id)}</td><td>${Number(p.harga_standar) > 0 ? rupiah(p.harga_standar) : '<span class="red-text">belum diisi</span>'}</td>${kanalPlatform.map(k => { const h = hargaPaketUntuk(p,k); return `<td>${h > 0 ? rupiah(h) : '<span class="red-text">belum diatur</span>'}<small class="muted">manual</small></td>`; }).join("")}<td><button class="text-btn" data-edit-paket="${p.id}">Ubah</button></td></tr>`).join("") || `<tr><td colspan="8">Belum ada paket.</td></tr>`}</tbody></table></div></div>
       <div class="panel"><h2>Bahan kemasan</h2><p class="muted">Daftar ini hanya menampilkan barang berkategori Bahan Kemasan. Atur kategori dan tambah stok melalui menu Stok Bahan. Stok kemasan dipotong saat dipilih atau digunakan otomatis pada transaksi.</p>
       ${bahan.filter(b => (b.kategori_stok || "bahan_baku") === "kemasan").map(b => `<div class="list-row"><div><b>${esc(b.nama)}</b><small>${displayStock(b.jumlah, b.satuan)}</small></div><span class="tag">Bahan kemasan</span></div>`).join("") || '<p class="muted">Belum ada bahan kemasan. Tambahkan dari menu Stok Bahan.</p>'}</div>`;
     $("#komisiPlatformForm").onsubmit = async e => {
@@ -1403,7 +1403,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       e.preventDefault(); const f = e.target, harga = moneyValue(f.elements.harga.value);
       if (!dec(harga, 2) || harga < 0) { msg("Harga offline maksimal 2 desimal dan tidak negatif.", true); return; }
       const hargaKanal = kanalPlatform.map(k => ({ kanal: k, nilai: moneyValue(f.elements[`harga_${k}`].value) }));
-      if (hargaKanal.some(x => !String(f.elements[`harga_${x.kanal}`].value || "").trim() || !Number.isFinite(x.nilai) || x.nilai <= 0)) { msg("Isi harga jual lebih dari nol untuk GoFood, GrabFood, dan ShopeeFood. Harga tidak dihitung otomatis.", true); return; }
+      if (hargaKanal.some(x => !String(f.elements[`harga_${x.kanal}`].value || "").trim() || !Number.isFinite(x.nilai) || x.nilai <= 0)) { msg("Isi harga jual lebih dari nol untuk GoFood, GrabFood, ShopeeFood, dan TikTok Shop. Harga tidak dihitung otomatis.", true); return; }
       const num = v => { const t = String(v ?? "").trim().replace(/\s/g, "").replace(",", "."); return /^\d*\.?\d+$|^\d+\.$/.test(t) ? Number(t) : NaN; };
       const komponen = [...rows.querySelectorAll(".komp-row")].map(r => { const src = r.querySelector(".k-src").value, id = Number(r.querySelector(".k-prod").value), jumlah = num(r.querySelector(".k-jml").value);
         return src === "produk" ? { sumber: "produk", produk_id: id, jumlah } : { sumber: "bahan", bahan_id: id, jumlah }; });
@@ -1439,7 +1439,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     const saveSalesPrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(salesPrefs)); } catch (_) {} };
     page.innerHTML = `<div class="panel"><div class="panel-head"><h2>Paket cepat</h2><span class="muted" style="font-size:11px">Ketuk kartu untuk menambah ke penjualan · ✎ untuk ganti paket</span></div><div id="v2Slots" class="paket-slot-grid"></div></div>
       <div class="panel"><h2>Catat penjualan</h2><form id="v2Form">
-      <div class="two-col"><label>Kanal<select name="kanal"><option value="langsung">Langsung / Offline</option><option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option></select></label>
+      <div class="two-col"><label>Kanal<select name="kanal"><option value="langsung">Langsung / Offline</option><option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option><option value="tiktokshop">TikTok Shop</option></select></label>
       <label>Catatan (opsional)<input name="catatan" maxlength="500"></label></div>
       <div class="panel-head ingredient-head"><h3>Paket &amp; produk</h3><span><button type="button" class="small-btn" id="v2AddPaket">+ Paket</button> <button type="button" class="small-btn" id="v2AddProduk">+ Produk satuan</button></span></div>
       <p class="muted">Pilih dus/wadah utama pada setiap paket. Plastik Cuko, timun, sambal, dan kantong luar dihitung otomatis; ukuran kantong luar bisa diganti bila diperlukan. Setiap pempek satuan tambahan otomatis memakai 20 ml Cuko.</p>

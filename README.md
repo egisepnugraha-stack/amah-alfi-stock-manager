@@ -66,3 +66,7 @@ Pada database Amah Alfi yang terhubung, delapan bahan kemasan Patch 35 sudah dit
 - Koreksi pembelian, saldo awal produk jadi, unduh CSV, saldo awal kas, dan diskon diperbaiki.
 - Kartu nilai rupiah disembunyikan dari tampilan karyawan.
 - Jalankan `14_patch39_perbaikan.sql` di Supabase SQL Editor.
+
+## Patch 40 — TikTok Shop
+- Kanal TikTok Shop di Penjualan, komisi, dan harga paket.
+- Jalankan `15_patch40_tiktok_shop.sql` di Supabase SQL Editor.
