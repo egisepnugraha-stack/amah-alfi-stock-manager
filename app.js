@@ -916,6 +916,23 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       if (!form.tanggal.value) return "Tanggal pembelian wajib diisi.";
       return null;
     };
+    const unitFactor = unit => (unit === "kilogram" || unit === "kg" || unit === "liter" || unit === "L") ? 1000 : 1;
+    const normalizedPrice = (price, unit) => Number(price) / unitFactor(unit);
+    const latestComparablePurchase = (b, unit) => {
+      if (!b) return null;
+      const candidates = pembelian
+        .filter(p => !p.batal && Number(p.bahan_id) === Number(b.id) && Number(p.harga) > 0 && p.satuan)
+        .sort((a, z) => String(z.tanggal || "").localeCompare(String(a.tanggal || "")) || Number(z.id) - Number(a.id));
+      const p = candidates[0];
+      return p ? { ...p, hargaDasar: normalizedPrice(p.harga, p.satuan) } : null;
+    };
+    const priceCheck = (b, price, unit) => {
+      const prior = latestComparablePurchase(b, unit);
+      const current = normalizedPrice(price, unit);
+      if (!prior || !(current > 0) || !(prior.hargaDasar > 0)) return { prior, current, unusual: false };
+      const ratio = current / prior.hargaDasar;
+      return { prior, current, ratio, unusual: ratio >= 3 || ratio <= 1 / 3 };
+    };
     const preview = () => {
       syncPreviewOnly();
     };
@@ -925,12 +942,17 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const { b, jumlah, harga, unit, pack } = readForm(); const el = $("#purchasePreview");
       if (!b || !(jumlah > 0)) { el.innerHTML = `<p class="muted">Pilih bahan dan isi jumlah serta harga.</p>`; return; }
       const base = toBase(jumlah, unit); const total = jumlah * (Number.isFinite(harga) ? harga : 0);
+      const check = Number.isFinite(harga) ? priceCheck(b, harga, unit) : { prior: null, unusual: false };
+      const comparison = check.prior && check.current > 0 ? `<div class="list-row"><span>Harga pembelian aktif sebelumnya</span><b>${rupiah(check.prior.harga)}/${unitShort(check.prior.satuan)}</b></div>
+        <div class="list-row"><span>Perbandingan harga per satuan dasar</span><b>${check.ratio >= 1 ? `${fmt(check.ratio)}× lebih tinggi` : `${fmt(1 / check.ratio)}× lebih rendah`}</b></div>` : "";
       el.innerHTML = `<div class="list-row"><span>Bahan</span><b>${esc(b.nama)}</b></div>
         <div class="list-row"><span>Jumlah beli</span><b>${fmt(jumlah)} ${unitShort(unit)}</b></div>
         <div class="list-row"><span>Harga beli</span><b>${rupiah(harga)}/${unitShort(unit)}</b></div>
         ${(unit === "gram" || unit === "mililiter") && Number.isFinite(harga) ? `<div class="list-row"><span>Setara per ${unit === "gram" ? "kg" : "liter"}</span><b>${rupiah(harga * 1000)}</b></div>` : ""}
         <div class="list-row"><span>Konversi ke satuan dasar</span><b>${Number.isFinite(base) ? `${fmt(base)} ${unitShort(b.satuan)}` : "-"}</b></div>
         <div class="list-row"><span>Total pembelian</span><b>${rupiah(total)}</b></div>
+        ${comparison}
+        ${check.unusual ? `<div class="notice error"><b>PERIKSA HARGA!</b> Harga ini berbeda jauh dari pembelian aktif sebelumnya (${fmt(check.ratio)}×). Pastikan satuan harga dan total pembelian sudah benar sebelum melanjutkan.</div>` : ""}
         ${!byTotal && Number.isFinite(harga) && harga >= 1000 && (unit === "gram" || unit === "mililiter") ? `<p class="muted"><b>Periksa:</b> harga ${rupiah(harga)} dihitung <b>per ${unit === "gram" ? "gram" : "ml"}</b>, bukan per ${unit === "gram" ? "kg" : "liter"}. Jika yang Anda maksud total atau per ${unit === "gram" ? "kg" : "liter"}, ubah "Cara mengisi harga".</p>` : ""}
         ${pack ? `<p class="muted">Kemasan: ${esc(pack.note)}. Dikirim ke database sebagai ${fmt(jumlah)} ${unitShort(unit)} @ ${rupiah(harga)}/${unitShort(unit)}.${pack.diff > 0 ? ` Total tersimpan ${rupiah(pack.total)} (selisih pembulatan ${rupiah(pack.diff)} dari ${rupiah(pack.target)}).` : ""}</p>` : ""}
         ${b.tanpa_hpp ? `<p class="muted">Bahan ini <b>tanpa HPP</b>: stok bertambah, total tetap tercatat, tetapi nilai persediaan dan harga rata-rata tetap Rp0 dan tidak masuk biaya produksi.</p>`
@@ -948,7 +970,14 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const problem = validate(); if (problem) { msg(problem, true); return; }
       const { b, jumlah, harga, unit, pack } = readForm();
       const totalSave = r2(jumlah * harga);
-      if (!confirm(pack ? `Simpan pembelian ${pack.note} ${b.nama} seharga ${rupiah(moneyValue(form.pk_harga.value))}/kemasan (total tersimpan ${rupiah(totalSave)})?` : `Simpan pembelian ${fmt(jumlah)} ${unitShort(unit)} ${b.nama} seharga ${rupiah(harga)}/${unitShort(unit)} (total ${rupiah(jumlah * harga)})?`)) return;
+      const check = priceCheck(b, harga, unit);
+      const baseUnit = b.satuan === "gram" ? "gram" : b.satuan === "mililiter" ? "ml" : unitShort(b.satuan);
+      const normalized = rupiah(check.current);
+      const warning = check.unusual ? `\n\nPERINGATAN: Harga per ${baseUnit} adalah ${normalized}, berbeda ${fmt(check.ratio)}× dari pembelian aktif sebelumnya (${rupiah(check.prior.hargaDasar)}/${baseUnit}). Periksa kembali. Apakah tetap ingin menyimpan?` : "";
+      const confirmText = pack
+        ? `Simpan pembelian ${pack.note} ${b.nama} seharga ${rupiah(moneyValue(form.pk_harga.value))}/kemasan?\nTotal: ${rupiah(totalSave)}${warning}`
+        : `Simpan pembelian ${fmt(jumlah)} ${unitShort(unit)} ${b.nama}?\nHarga: ${rupiah(harga)}/${unitShort(unit)}\nSetara: ${normalized}/${baseUnit}\nTotal: ${rupiah(totalSave)}${warning}`;
+      if (!confirm(confirmText)) return;
       const ketFinal = [pack ? pack.note : null, form.ket.value.trim() || null].filter(Boolean).join(" · ") || null;
       purchaseBusy = true; const btn = $("#purchaseSubmit"); btn.disabled = true; btn.textContent = "Menyimpan...";
       const { error } = await db.rpc("catat_pembelian", {
@@ -972,11 +1001,51 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         if (q && !`${bahanName(p.bahan_id)} ${p.pemasok || ""} ${p.keterangan || ""}`.toLowerCase().includes(q)) return false;
         return true;
       });
-      $("#purchaseRows").innerHTML = rows.map(p => `<tr><td>${p.tanggal ? new Date(p.tanggal).toLocaleDateString("id-ID") : "-"}</td><td><b>${esc(bahanName(p.bahan_id))}</b></td><td>${fmt(p.jumlah)} ${esc(unitShort(p.satuan))}</td><td>${rupiah(p.harga)}</td><td>${rupiah(p.total)}</td><td>${esc(p.pemasok || "-")}</td><td><span class="tag ${p.batal ? "red" : "green"}">${p.batal ? "Dibatalkan" : "Aktif"}</span>${p.batal && p.alasan ? `<br><small class="muted">${esc(p.alasan)}</small>` : ""}</td><td>${esc(p.keterangan || "-")}</td><td>${p.batal ? "" : `<button class="text-btn" data-cancel="${p.id}">Batalkan</button>`}</td></tr>`).join("") || `<tr><td colspan="9">Belum ada pembelian yang cocok.</td></tr>`;
+      $("#purchaseRows").innerHTML = rows.map(p => `<tr><td>${p.tanggal ? new Date(p.tanggal).toLocaleDateString("id-ID") : "-"}</td><td><b>${esc(bahanName(p.bahan_id))}</b></td><td>${fmt(p.jumlah)} ${esc(unitShort(p.satuan))}</td><td>${rupiah(p.harga)}</td><td>${rupiah(p.total)}</td><td>${esc(p.pemasok || "-")}</td><td><span class="tag ${p.batal ? "red" : "green"}">${p.batal ? "Dibatalkan" : "Aktif"}</span>${p.batal && p.alasan ? `<br><small class="muted">${esc(p.alasan)}</small>` : ""}</td><td>${esc(p.keterangan || "-")}</td><td>${p.batal ? "" : `<button class="text-btn" data-correct="${p.id}">Koreksi</button> <button class="text-btn" data-cancel="${p.id}">Batalkan</button>`}</td></tr>`).join("") || `<tr><td colspan="9">Belum ada pembelian yang cocok.</td></tr>`;
       $("#purchaseRows").querySelectorAll("[data-cancel]").forEach(btn => btn.onclick = () => openCancel(Number(btn.dataset.cancel)));
+      $("#purchaseRows").querySelectorAll("[data-correct]").forEach(btn => btn.onclick = () => openCorrection(Number(btn.dataset.correct)));
     };
     ["#fSearch", "#fBahan", "#fFrom", "#fTo"].forEach(s => { $(s).addEventListener("input", drawRows); $(s).addEventListener("change", drawRows); });
     drawRows();
+
+    function openCorrection(id) {
+      const p = pembelian.find(x => Number(x.id) === Number(id)); if (!p || p.batal) return;
+      const b = bahan.find(x => Number(x.id) === Number(p.bahan_id)); if (!b) { msg("Data bahan tidak ditemukan.", true); return; }
+      const panel = $("#cancelPanel"); panel.classList.remove("hidden"); panel.classList.remove("danger-panel");
+      const units = unitsFor(b.satuan);
+      const selectedUnit = units.find(u => (DB_UNIT[u] || u) === p.satuan) || units[0];
+      panel.innerHTML = `<h2>Koreksi pembelian #${p.id}</h2>
+        <p><b>${esc(b.nama)}</b> · Data tersimpan: ${fmt(p.jumlah)} ${esc(unitShort(p.satuan))} × ${rupiah(p.harga)} = <b>${rupiah(p.total)}</b></p>
+        <p class="muted">Koreksi akan memperbarui riwayat pembelian, stok, nilai persediaan, dan HPP rata-rata. Sistem hanya mengizinkan koreksi langsung jika belum ada transaksi stok setelah pembelian ini. Jika sudah ada pemakaian/produksi, sistem menolak agar HPP riwayat tidak salah.</p>
+        <form id="correctionForm"><div class="form-grid">
+          <label>Jumlah pembelian<input name="jumlah" type="number" min="0.001" step="0.001" required value="${p.jumlah}"></label>
+          <label>Satuan pembelian<select name="unit">${units.map(u => `<option value="${u}" ${u===selectedUnit?'selected':''}>${esc(unitName(u))}</option>`).join("")}</select></label>
+          <label>Harga per satuan pembelian (Rp)<input name="harga" type="number" min="0" step="0.01" required value="${p.harga}"></label>
+          <label>Alasan koreksi<input name="alasan" required minlength="5" maxlength="250" placeholder="Contoh: harga seharusnya per kg"></label>
+        </div><div id="correctionPreview" class="preview"></div>
+        <div class="editor-actions"><button class="primary" type="submit" id="correctionSubmit">Simpan Koreksi</button><button class="small-btn" type="button" id="correctionClose">Tutup</button></div></form>`;
+      const cf = $("#correctionForm");
+      const preview = () => {
+        const q = qty(cf.jumlah.value), h = Number(cf.harga.value), unit = cf.unit.value;
+        const total = q > 0 && h >= 0 ? q*h : NaN;
+        $("#correctionPreview").innerHTML = Number.isFinite(total) ? `<b>Pratinjau koreksi</b><p>${fmt(q)} ${esc(unitShort(unit))} × ${rupiah(h)} = <b>${rupiah(total)}</b></p><small>Stok dasar bertambah/berkurang sesuai selisih jumlah. Harga HPP per ${esc(unitShort(b.satuan))} akan dihitung ulang.</small>` : `<p class="muted">Isi jumlah dan harga untuk melihat total.</p>`;
+      };
+      [cf.jumlah,cf.unit,cf.harga].forEach(el => { el.addEventListener("input",preview); el.addEventListener("change",preview); }); preview();
+      $("#correctionClose").onclick = () => panel.classList.add("hidden");
+      cf.onsubmit = async e => {
+        e.preventDefault(); if (purchaseBusy) return;
+        const jumlah = qty(cf.jumlah.value), harga = Number(cf.harga.value), alasan = cf.alasan.value.trim();
+        if (!(jumlah > 0) || !(harga >= 0) || alasan.length < 5) { msg("Periksa jumlah, harga, dan alasan koreksi.", true); return; }
+        const total = jumlah * harga;
+        if (!confirm(`Simpan koreksi pembelian #${p.id}?\n\n${b.nama}\n${fmt(jumlah)} ${unitShort(cf.unit.value)} × ${rupiah(harga)}\nTotal baru: ${rupiah(total)}\n\nAlasan: ${alasan}`)) return;
+        purchaseBusy = true; const btn = $("#correctionSubmit"); btn.disabled = true; btn.textContent = "Memproses...";
+        const { data, error } = await db.rpc("koreksi_pembelian_hpp", { p_pembelian_id: p.id, p_jumlah_beli: jumlah, p_satuan_beli: DB_UNIT[cf.unit.value] || cf.unit.value, p_harga_beli_satuan: harga, p_alasan: alasan });
+        purchaseBusy = false;
+        if (error) { btn.disabled = false; btn.textContent = "Simpan Koreksi"; msg(purchaseError(error, "Koreksi gagal."), true); return; }
+        await loadAll(); await renderPurchases(); msg(`Koreksi pembelian #${p.id} berhasil. Total baru ${rupiah(data?.total_baru ?? total)}.`);
+      };
+      panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
 
     function openCancel(id) {
       const p = pembelian.find(x => Number(x.id) === Number(id)); if (!p) return;
