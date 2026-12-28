@@ -1522,11 +1522,19 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         plasticTimun = kemasanNamed("Plastik Timun"), plasticSambal = kemasanNamed("Plastik Sambal"),
         sendok = kemasanNamed("Sendok Plastik");
       let directCuko = false;
+      let paketGasQty = 0;
       lines.forEach(L => {
         const qty = Math.max(0, Number(L.qty) || 0);
         if (!qty) return;
         if (L.tipe === "paket") {
           const parts = paketKomp.filter(k => Number(k.paket_id) === Number(L.ref));
+          // Gas hanya dihitung untuk Paket Cepat yang berisi minimal 4 pcs produk.
+          const pcsDalamPaket = parts.reduce((n, part) => {
+            if (part.produk_id == null) return n;
+            const product = prodById(part.produk_id);
+            return n + (product?.satuan_jual === "pcs" ? Math.max(0, Number(part.jumlah) || 0) : 0);
+          }, 0);
+          if (pcsDalamPaket >= 4) paketGasQty += qty;
           if (parts.some(k => k.produk_id != null && /cuko/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticCuko, qty);
           if (parts.some(k => k.produk_id != null && /sambal/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticSambal, qty);
           if (parts.some(k => k.bahan_id != null && /timun/i.test(bahan.find(b => Number(b.id) === Number(k.bahan_id))?.nama || ""))) add(plasticTimun, qty);
@@ -1544,7 +1552,9 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         }
       });
       // Pempek satuan: mulai 4 pcs mendapat dus dan perlengkapan per dus.
-      // Mie Kuning, Timun, dan Gas 3 kg memakai satuan gram: masing-masing 50 g/dus.
+      // Mie Kuning dan Timun tetap memakai aturan lama: masing-masing 50 g/dus.
+      // Gas 3 kg: 50 g untuk paket pertama, lalu bertambah 20 g per paket berikutnya.
+      // Gas juga berlaku untuk Paket Cepat yang komposisinya minimal 4 pcs.
       // Sambal tetap mengikuti aturan lama: 1 pcs/dus.
       // Plastik pendamping dan sendok dihitung per set: 4-7=1, 8-11=2, dst.
       const dusQty = directPempekDusQty(), setQty = directPempekSetQty();
@@ -1552,8 +1562,12 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         add(kemasanNamed("Dus Kotak"), dusQty);
         add(bahanNamed("Mie Kuning"), 50 * dusQty);
         add(bahanNamed("Timun"), 50 * dusQty);
-        add(bahanNamed("Gas 3 kg") || bahanNamed("Gas3kg") || bahanNamed("Gas 3kg"), 50 * dusQty);
         add(bahanNamed("Sambal"), dusQty);
+      }
+      const gasPackageCount = dusQty + paketGasQty;
+      if (gasPackageCount > 0) {
+        const gasQty = 50 + (20 * (gasPackageCount - 1));
+        add(bahanNamed("Gas 3 kg") || bahanNamed("Gas3kg") || bahanNamed("Gas 3kg"), gasQty);
       }
       if (setQty > 0) {
         add(plasticMie, setQty);
