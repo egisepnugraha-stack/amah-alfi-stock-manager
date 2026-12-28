@@ -758,3 +758,11 @@ tbody tr:hover{background:#fafcf9}
 @media(max-width:560px) {
   .pos-page .pos-transaction-meta .pos-order-meta { grid-template-columns:1fr; }
 }
+
+
+/* Mobile/tablet POS: tampilkan informasi transaksi + ringkasan sebelum katalog.
+   Item pesanan tetap berada setelah workspace, pada bagian bawah halaman. */
+@media (max-width: 1050px) {
+  .pos-page .pos-summary-panel { order: 1; }
+  .pos-page .pos-catalog { order: 2; }
+}
