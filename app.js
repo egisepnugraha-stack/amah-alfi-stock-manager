@@ -279,9 +279,12 @@
       ['versi_resep','Jumlah versi resep tersimpan',recipeVersionLoadError?'—':fmt(recipeVersionRows.length),'Laporan · Riwayat versi resep'],
       ...(isOwner() ? [['dana_hpp','Saldo alokasi dana pembelian HPP',hppFundLoadError || !hppFund?'—':rupiah(hppFund.saldo),'Laporan · Dana Pembelian HPP · sepanjang riwayat',(!hppFundLoadError && hppFund && Number(hppFund.saldo)<0)?'is-negative':'']] : [])
     ];
+    const kartuPemilik = ['omzet','laba','hpp','transaksi','diskon','komisi','pembelian','nilai_stok','nilai_bahan','dana_hpp'];
+    if (!isOwner()) for (let i = cards.length - 1; i >= 0; i--) if (kartuPemilik.includes(cards[i][0])) cards.splice(i, 1);
     let selected; try { selected=JSON.parse(localStorage.getItem('amah_dashboard_slots_v1')||'null'); } catch(_) {}
     if(!Array.isArray(selected)||selected.length!==8) selected=['omzet','laba','hpp','transaksi','produk_aktif','stok_pcs','stok_cuko','nilai_stok'];
     selected=selected.map((id,i)=>cards.some(c=>c[0]===id)?id:['omzet','laba','hpp','transaksi','produk_aktif','stok_pcs','stok_cuko','nilai_stok'][i]);
+    if (!isOwner()) selected = cards.map(c => c[0]);
     const cardById=id=>cards.find(c=>c[0]===id)||cards[0];
     const cardIcons={omzet:'💰',laba:'📈',hpp:'🧾',transaksi:'🛒',diskon:'🏷️',komisi:'🤝',pembelian:'📦',batch:'⚙️',produk_aktif:'🍱',stok_pcs:'📊',stok_cuko:'🥣',nilai_stok:'💎',nilai_bahan:'🧺',versi_resep:'📖',dana_hpp:'💳'};
     const renderCards=()=>selected.map((id,i)=>{const c=cardById(id);return `<article class="stat dashboard-slot dashboard-slot-color-${i%8}${c[4]?' '+c[4]:''}" data-icon="${cardIcons[id]||'📌'}"><div class="slot-head"><span>Slot ${i+1}</span><button class="slot-edit" data-slot="${i}" title="Ganti kartu" aria-label="Ganti kartu">✎</button></div><span>${esc(c[1])}</span><strong>${esc(c[2])}</strong><small>${esc(c[3])}</small></article>`}).join('');
@@ -295,6 +298,7 @@
     $('#dashboardPage').innerHTML=`${isOwner() ? `<section class="panel cash-dashboard-panel"><div><span class="cash-dashboard-label">Dana tersedia aktual</span><strong>${cashSummaryLoadError || !cashSummary ? '—' : rupiah(cashSummary.saldo)}</strong><small>${cashSummaryLoadError || !cashSummary ? 'Data kas gagal dimuat. Periksa koneksi dan izin database.' : `Omzet masuk ${rupiah(cashSummary.masuk)} · Belanja bahan ${rupiah(cashSummary.belanja)} · Pengeluaran ${rupiah(cashSummary.pengeluaran)} · Penarikan ${rupiah(cashSummary.penarikan)}`}</small></div><button class="small-btn" type="button" data-go="laporan">Lihat rincian kas</button></section>` : ''}<div class="dashboard-slot-grid">${renderCards()}</div><div class="dashboard-grid dashboard-charts">${wheel('Kondisi stok','Bahan yang perlu diperhatikan',[{n:'Stok habis',v:bahanHabis},{n:'Stok menipis',v:bahanLow},{n:'Stok aman',v:bahanSafe}],'stok')}${wheel('Stok produk jadi','Indikator berdasarkan stok produk jadi',[{n:'Stok habis',v:prodHabis},{n:'Stok menipis',v:prodLow},{n:'Stok aman',v:prodSafe}],'produkjadi')}</div><section class="panel chart-panel income-panel"><div class="panel-head"><div><h2>Hasil Penjualan</h2><p class="muted">Harian · 7 hari terakhir · penjualan bersih</p></div><span id="incomeTotal" class="chart-total">Memuat...</span></div><div class="income-controls" role="group" aria-label="Periode diagram hasil penjualan"><button type="button" class="income-period active" data-income-mode="day">Harian</button><button type="button" class="income-period" data-income-mode="week">Mingguan</button><button type="button" class="income-period" data-income-mode="month">Bulanan</button></div><div id="incomeSummary" class="income-summary"></div><div id="incomeChart" class="chart-loading">Memuat data penjualan...</div><p class="income-footnote">Nilai dihitung dari penjualan bersih (setelah diskon), menggabungkan transaksi lama dan V2. Arahkan kursor ke balok untuk melihat nilai lengkap.</p></section><div class="panel"><div class="panel-head"><h2>Perhatian stok</h2><button class="small-btn" data-go="stok">Lihat semua</button></div>${attention.map(b=>`<div class="list-row"><div><b>${esc(b.nama)}</b><small>${displayStock(b.jumlah,b.satuan)}</small></div><span class="tag ${status(b)[1]}">${status(b)[0]}</span></div>`).join('')||'<p class="muted">Belum ada peringatan stok.</p>'}</div>`;
     $('#dashboardPage').querySelectorAll('[data-go]').forEach(btn=>btn.onclick=()=>showPage(btn.dataset.go));
     $('#dashboardPage').querySelectorAll('[data-slot]').forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.slot);const options=cards.map((c,j)=>`${j+1}. ${c[1]}`).join('\n');const answer=prompt(`Pilih kartu untuk Slot ${i+1}:\n${options}\n\nMasukkan nomor 1-${cards.length}`,String(cards.findIndex(c=>c[0]===selected[i])+1));if(answer===null)return;const n=Number(answer)-1;if(!Number.isInteger(n)||n<0||n>=cards.length){msg('Pilihan kartu tidak valid.',true);return;}selected[i]=cards[n][0];localStorage.setItem('amah_dashboard_slots_v1',JSON.stringify(selected));renderDashboard();});
+    if (!isOwner()) $("#dashboardPage .income-panel")?.remove();
     let incomeMode = "day";
     const incomeLabels = { day: "Harian · 7 hari terakhir", week: "Mingguan · 8 minggu terakhir", month: `Bulanan · ${today.getFullYear()}` };
     async function refreshIncomeChart() {
@@ -731,24 +735,31 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
   // Seluruh perhitungan stok/HPP dilakukan database lewat RPC catat_pembelian & batalkan_pembelian.
   // Angka konversi di layar hanya pratinjau.
   const rupiah = (n) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(n || 0));
-  // Input nominal Rupiah: angka pendek dianggap ribuan (20 -> Rp20.000); angka >= 4 digit dianggap nominal penuh.
-  const moneyValue = value => { const raw = String(value ?? "").trim(); if (!raw) return 0; const digits = raw.replace(/[^0-9]/g, ""); if (!digits) return 0; const n = Number(digits); return digits.length <= 3 ? n * 1000 : n; };
+  // Input nominal Rupiah dibaca apa adanya (500 = Rp500). Titik = ribuan, koma = desimal.
+  const moneyValue = value => {
+    if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+    const raw = String(value ?? "").replace(/[^0-9.,]/g, "");
+    const n = /^\d+\.\d{1,2}$/.test(raw) ? Number(raw) : Number(raw.replace(/\./g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
   const moneyText = value => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(moneyValue(value));
   // Semua kolom nominal Rupiah diformat langsung saat diketik, termasuk form yang dibuat dinamis.
   const bindMoneyInput = input => {
     if (!input || input.dataset.moneyBound) return;
-    input.dataset.moneyBound = "1"; input.type = "text"; input.inputMode = "numeric"; input.autocomplete = input.autocomplete || "off";
+    input.dataset.moneyBound = "1"; input.type = "text"; input.inputMode = "decimal"; input.autocomplete = input.autocomplete || "off";
     const formatWhileTyping = () => {
       const before = input.value;
       const caret = input.selectionStart == null ? before.length : input.selectionStart;
-      const digitsBeforeCaret = before.slice(0, caret).replace(/\D/g, "").length;
-      const digits = before.replace(/\D/g, "");
-      const formatted = digits ? Number(digits).toLocaleString("id-ID", { maximumFractionDigits: 0 }) : "";
+      const digitsBeforeCaret = before.slice(0, caret).replace(/[^\d,]/g, "").length;
+      const [whole, ...rest] = before.replace(/[^\d,]/g, "").split(",");
+      let formatted = whole ? Number(whole).toLocaleString("id-ID", { maximumFractionDigits: 0 }) : "";
+      if (rest.length) formatted = (formatted || "0") + "," + rest.join("").slice(0, 2);
       input.value = formatted;
       let pos = 0, seen = 0;
-      while (pos < formatted.length && seen < digitsBeforeCaret) { if (/\d/.test(formatted[pos])) seen++; pos++; }
+      while (pos < formatted.length && seen < digitsBeforeCaret) { if (/[\d,]/.test(formatted[pos])) seen++; pos++; }
       try { input.setSelectionRange(pos, pos); } catch (_) {}
     };
+    if (/^\d+\.\d{1,2}$/.test(input.value)) input.value = input.value.replace(".", ",");
     input.addEventListener("input", formatWhileTyping);
     input.addEventListener("blur", () => { if (input.value.trim()) formatWhileTyping(); });
     if (input.value.trim()) formatWhileTyping();
@@ -1020,7 +1031,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         <form id="correctionForm"><div class="form-grid">
           <label>Jumlah pembelian<input name="jumlah" type="number" min="0.001" step="0.001" required value="${p.jumlah}"></label>
           <label>Satuan pembelian<select name="unit">${units.map(u => `<option value="${u}" ${u===selectedUnit?'selected':''}>${esc(unitName(u))}</option>`).join("")}</select></label>
-          <label>Harga per satuan pembelian (Rp)<input name="harga" type="number" min="0" step="0.01" required value="${p.harga}"></label>
+          <label>Harga per satuan pembelian (Rp)<input name="harga" data-money-bound="skip" type="number" min="0" step="0.01" required value="${p.harga}"></label>
           <label>Alasan koreksi<input name="alasan" required minlength="5" maxlength="250" placeholder="Contoh: harga seharusnya per kg"></label>
         </div><div id="correctionPreview" class="preview"></div>
         <div class="editor-actions"><button class="primary" type="submit" id="correctionSubmit">Simpan Koreksi</button><button class="small-btn" type="button" id="correctionClose">Tutup</button></div></form>`;
@@ -1119,7 +1130,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     }).join("") || `<tr><td colspan="6">Belum ada transaksi.</td></tr>`;
     $("#productWasteHistory").innerHTML = (wp.data || []).map(x => {
       const p = prodById(x.produk_id), userName = profileName(x.dibuat_oleh);
-      return `<tr><td>${fmtTgl(x.dibuat_pada)}</td><td>${esc(p?.nama_produk || `Produk #${x.produk_id}`)}</td><td>${esc(PENGURANGAN_LABEL[x.jenis] || x.jenis)}</td><td>${p ? productQtyText(p, x.jumlah) : fmt(x.jumlah)}</td><td class="red-text">${rupiah(x.nilai_snapshot)}</td><td>${esc(x.keterangan || "-")}</td><td>${esc(userName)}</td></tr>`;
+      return `<tr><td>${fmtTgl(x.dibuat_pada)}</td><td>${esc(p?.nama_produk || `Produk #${x.produk_id}`)}</td><td>${esc(PENGURANGAN_LABEL[x.jenis] || x.jenis)}</td><td>${p ? productQtyText(p, x.jumlah) : fmt(x.jumlah)}</td><td class="red-text">${isOwner() ? rupiah(x.nilai_snapshot) : "-"}</td><td>${esc(x.keterangan || "-")}</td><td>${esc(userName)}</td></tr>`;
     }).join("") || `<tr><td colspan="7">Belum ada pengurangan stok produk jadi.</td></tr>`;
   }
 
@@ -1184,13 +1195,13 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     page.insertAdjacentHTML("afterbegin", `<div class="panel panel-head"><div><h2>Kelola produk jadi</h2><p class="muted">Tambah atau ubah produk, satuan jual, harga standar, resep, dan bahan isian. Produk tidak dihapus; nonaktifkan agar riwayat tetap utuh.</p></div><button class="primary" id="newProdBtn">+ Tambah produk</button></div>
       <div class="panel"><h2>Saldo awal stok fisik</h2><p class="muted">Untuk semua produk yang sudah tersedia secara fisik sebelum pencatatan stok di aplikasi. Tidak memotong bahan baku dan tidak membuat riwayat produksi.</p>
       <form id="openingFinishedStockForm" class="form-grid"><label>Produk jadi<select name="produk" required><option value="">Pilih produk</option>${produk.filter(p => p.aktif !== false).map(p => `<option value="${p.id}">${esc(p.nama_produk)} (${esc(productQtyUnit(p))})</option>`).join("")}</select></label>
-      <div class="two-col"><label>Jumlah stok fisik<input name="jumlah" type="text" inputmode="decimal" placeholder="Contoh: 100" required></label><label>HPP per satuan (Rp)<input name="hpp" type="text" inputmode="decimal" placeholder="Contoh: 2000" required></label></div>
+      <div class="two-col"><label>Jumlah stok fisik<input name="jumlah" type="text" inputmode="decimal" placeholder="Contoh: 100" required></label><label>HPP per satuan (Rp)<input name="hpp" data-money-bound="skip" type="text" inputmode="decimal" placeholder="Contoh: 2000" required></label></div>
       <p class="muted" id="openingStockPreview">Pilih produk, lalu masukkan jumlah dan HPP per satuan. Nilai persediaan dihitung otomatis.</p>
       <div class="editor-actions"><button class="primary" type="submit">Catat saldo awal</button></div></form>
       <p class="muted">Catatan: hanya dapat dicatat satu kali per produk, selama stok masih nol dan belum ada transaksi stok. Produk yang sudah memiliki stok atau riwayat tidak dapat diberi saldo awal lagi.</p></div>
       <div id="prodEditor"></div>`);
     const openingForm = $("#openingFinishedStockForm");
-    const parseOpeningNumber = value => { const raw = String(value ?? "").trim().replace(/\s/g, ""); if (!raw) return NaN; return Number(raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw); };
+    const parseOpeningNumber = value => { const raw = String(value ?? "").trim().replace(/\s/g, ""); if (!raw) return NaN; return Number(raw.includes(",") || /^[1-9]\d{0,2}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, "").replace(",", ".") : raw); };
     const updateOpeningPreview = () => {
       const f = new FormData(openingForm), q = parseOpeningNumber(f.get("jumlah")), h = parseOpeningNumber(f.get("hpp"));
       const total = q * h; $("#openingStockPreview").textContent = Number.isFinite(total) && q > 0 && h >= 0 ? `Nilai persediaan awal: ${rupiah(total)}` : "Nilai persediaan dihitung otomatis setelah jumlah dan HPP diisi.";
@@ -1269,7 +1280,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
   }
 
   // ---------------------------------------------------------------- Reset data (pemilik)
-  const TABEL_CADANGAN = ["bahan_baku", "stok_produk_jadi", "transaksi_stok", "transaksi_produk_jadi", "produksi", "produksi_detail", "hasil_produksi_detail", "hasil_produksi_bahan_detail", "produk_gagal", "hpp_pembelian", "hpp_saldo_awal", "penjualan", "penjualan_detail", "penjualan_v2", "penjualan_v2_baris", "penjualan_v2_item", "penjualan_v2_kemasan"];
+  const TABEL_CADANGAN = ["bahan_baku", "stok_produk_jadi", "transaksi_stok", "transaksi_produk_jadi", "produksi", "produksi_detail", "hasil_produksi_detail", "hasil_produksi_bahan_detail", "produk_gagal", "hpp_pembelian", "hpp_saldo_awal", "penjualan", "penjualan_detail", "penjualan_v2", "penjualan_v2_baris", "penjualan_v2_item", "penjualan_v2_kemasan", "penjualan_v2_bahan", "hpp_pembelian_koreksi_log"];
   async function unduhCadangan() {
     const hasil = {};
     for (const t of TABEL_CADANGAN) {
@@ -1434,7 +1445,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       <p class="muted">Pilih dus/wadah utama pada setiap paket. Plastik Cuko, timun, sambal, dan kantong luar dihitung otomatis; ukuran kantong luar bisa diganti bila diperlukan. Setiap pempek satuan tambahan otomatis memakai 20 ml Cuko.</p>
       <div id="v2Lines"></div><div id="v2Short"></div>
       <div class="two-col"><label>Kantong plastik luar<select id="v2OuterBag"><option value="auto">Otomatis</option><option value="">Tidak digunakan</option>${kantongList.map(b => `<option value="${b.id}">${esc(b.nama)}</option>`).join("")}</select><small class="muted">Ukuran dipilih otomatis dari jumlah dus. Bisa diganti jika diperlukan.</small></label><div id="v2AutoPackagingInfo" class="muted" style="align-self:center">Plastik cuko, timun, dan sambal dihitung otomatis dari isi paket.</div></div>
-      <div class="two-col"><label>Diskon total (Rp)<input name="diskon" type="text" inputmode="numeric" value="${esc(String(salesPrefs.diskon ?? "0"))}"></label><label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label></div>
+      <div class="two-col"><label>Diskon total (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label><label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label></div>
       <div class="preview" id="v2Preview"></div>
       <div class="editor-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button><span class="muted">Stok produk, Cuko otomatis, dus, perlengkapan per dus, plastik, sendok, dan kantong luar dipotong atomik. Transaksi ditolak bila stok kurang.</span></div></form></div>
       <div class="panel"><h2>Riwayat penjualan (30 terakhir)</h2><div id="v2Hist" class="muted">Memuat...</div></div>`;
@@ -1632,6 +1643,10 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       if (shortBh.length) notices.push(shortBh.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return `Stok bahan ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0, b?.satuan || "")}, dibutuhkan ${displayStock(n, b?.satuan || "")}.`; }).join("<br>"));
       if (short.length) notices.push(`${short.map(([id, n]) => `Stok ${esc(prodById(id)?.nama_produk)} kurang: tersedia ${fmt(stokOf(id)?.jumlah)}, dibutuhkan ${fmt(n)} ${esc(prodById(id)?.satuan_jual || "")}.`).join("<br>")}<br>Pilih produk pengganti atau kurangi jumlah.`);
       if (shortKm.length) notices.push(`${shortKm.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); const kategori = b?.kategori_stok || (b?.is_kemasan ? "kemasan" : "bahan_baku"); const label = kategori === "kemasan" ? "Stok kemasan" : kategori === "perlengkapan_penjualan" ? "Stok perlengkapan" : "Stok bahan"; return `${label} ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0,b?.satuan || "")}, dibutuhkan ${displayStock(n, b?.satuan || "")}.`; }).join("<br>")}`);
+      const bukanKemasan = Object.keys(autoKm).map(id => bahan.find(x => Number(x.id) === Number(id))).filter(b => b && !b.is_kemasan);
+      if (bukanKemasan.length) notices.push(`Pindahkan ${bukanKemasan.map(b => esc(b.nama)).join(", ")} ke kategori Perlengkapan penjualan di menu Stok Bahan agar penjualan bisa disimpan.`);
+      const totalDus = lines.reduce((n, L) => n + (L.tipe === "paket" && L.ref ? (Number(L.qty) || 0) * Math.max(1, Number(L.jumlah_kemasan) || 1) : 0), 0) + directPempekDusQty();
+      if (totalDus > 6 && outerBagMode === "auto") notices.push("Lebih dari 6 dus: pilih ukuran kantong plastik luar secara manual.");
       $("#v2Short").innerHTML = notices.length ? `<div class="notice error">${notices.join("<br>")}</div>` : "";
       const subtotal = lines.reduce((n, L) => n + qtyBase(L) * lineHargaValue(L), 0);
       const hppP = Object.entries(m).reduce((n, [id, q]) => n + Math.max(q, 0) * Number(stokOf(id)?.hpp_rata_rata || 0), 0);
@@ -1686,7 +1701,8 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     $("#v2Slots").addEventListener("change", e => { const i = e.target.dataset.slotsel; if (i === undefined) return; slots[Number(i)] = e.target.value; editSlot = -1; saveSlots(); drawSlots(); });
     drawSlots();
     f.elements.komisi_persen.value = "0";
-    f.elements.diskon.addEventListener("input", () => { salesPrefs.diskon = f.elements.diskon.value; saveSalesPrefs(); update(); });
+    bindMoneyInput(f.elements.diskon);
+    f.elements.diskon.addEventListener("input", update);
     const syncChannelPrices = () => {
       const kanal = f.elements.kanal.value;
       f.elements.komisi_persen.value = String(kanal === "langsung" ? 0 : komisiUntuk(kanal));
@@ -1695,7 +1711,6 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     };
     f.elements.kanal.addEventListener("change", () => { syncChannelPrices(); });
     f.elements.komisi_persen.disabled = true;
-    bindMoneyInput(f.elements.diskon);
     const lineOf = el => lines.find(L => L.id === Number(el.closest(".v2-line")?.dataset.id));
     $("#v2Lines").addEventListener("input", e => { const L = lineOf(e.target); if (!L) return; const s = e.target.dataset.s, fl = e.target.dataset.f;
       if (fl === "qty" || fl === "harga" || fl === "jumlah_kemasan") {
@@ -1908,13 +1923,15 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         money: [3], note: `Perhitungan dimulai sejak pencatatan kas pertama (${fmtTgl(baseline)}). Tambah saldo menambah kas, bukan omzet atau laba. Pembelian bahan mengurangi kas; HPP tidak dipotong lagi. Penarikan pemilik mengurangi kas, tetapi bukan biaya dan tidak mengurangi laba bersih.` };
     } },
     cogs: { label: "COGS per produk", range: true, async run(a, b) {
-      const [it, km, v1] = await Promise.all([tryRows(db.from("penjualan_v2_item").select("produk_id,nama_produk_snapshot,satuan_snapshot,jumlah,nilai_hpp,penjualan_v2!inner(dibuat_pada)").gte("penjualan_v2.dibuat_pada", a).lt("penjualan_v2.dibuat_pada", b)),
-        tryRows(db.from("penjualan_v2_kemasan").select("nama_snapshot,satuan_snapshot,jumlah,nilai_hpp,penjualan_v2!inner(dibuat_pada)").gte("penjualan_v2.dibuat_pada", a).lt("penjualan_v2.dibuat_pada", b)), tryRows(db.from("penjualan").select("id").gte("dibuat_pada", a).lt("dibuat_pada", b))]);
+      const [it, km, v1, bk] = await Promise.all([tryRows(db.from("penjualan_v2_item").select("produk_id,nama_produk_snapshot,satuan_snapshot,jumlah,nilai_hpp,penjualan_v2!inner(dibuat_pada)").gte("penjualan_v2.dibuat_pada", a).lt("penjualan_v2.dibuat_pada", b)),
+        tryRows(db.from("penjualan_v2_kemasan").select("nama_snapshot,satuan_snapshot,jumlah,nilai_hpp,penjualan_v2!inner(dibuat_pada)").gte("penjualan_v2.dibuat_pada", a).lt("penjualan_v2.dibuat_pada", b)), tryRows(db.from("penjualan").select("id").gte("dibuat_pada", a).lt("dibuat_pada", b)),
+        tryRows(db.from("penjualan_v2_bahan").select("nama_snapshot,satuan_snapshot,jumlah,nilai_hpp,penjualan_v2!inner(dibuat_pada)").gte("penjualan_v2.dibuat_pada", a).lt("penjualan_v2.dibuat_pada", b))]);
       const ids = (v1.data || []).map(x => x.id), d1 = ids.length ? await tryRows(db.from("penjualan_detail").select("produk_id,nama_produk_snapshot,satuan_snapshot,jumlah,nilai_hpp_snapshot").in("penjualan_id", ids)) : { data: [] };
       const m = {}; (it.data || []).forEach(x => { const k = m[x.nama_produk_snapshot] ||= { u: x.satuan_snapshot, q: 0, c: 0 }; k.q += Number(x.jumlah); k.c += Number(x.nilai_hpp); });
       (d1.data || []).forEach(x => { const k = m[x.nama_produk_snapshot] ||= { u: x.satuan_snapshot, q: 0, c: 0 }; k.q += Number(x.jumlah); k.c += Number(x.nilai_hpp_snapshot); });
       const rows = Object.entries(m).map(([n, v]) => [n, v.q, v.u, v.c, v.q ? v.c / v.q : 0]);
       (km.data || []).forEach(x => rows.push(["Kemasan: " + x.nama_snapshot, Number(x.jumlah), x.satuan_snapshot, Number(x.nilai_hpp), Number(x.jumlah) ? Number(x.nilai_hpp) / Number(x.jumlah) : 0]));
+      (bk.data || []).forEach(x => rows.push(["Bahan paket: " + x.nama_snapshot, Number(x.jumlah), x.satuan_snapshot, Number(x.nilai_hpp), Number(x.jumlah) ? Number(x.nilai_hpp) / Number(x.jumlah) : 0]));
       return { summary: [["Total COGS", rupiah(rows.reduce((n, r) => n + r[3], 0))]], cols: ["Produk / bahan", "Terjual", "Satuan", "COGS", "COGS/unit"], rows, money: [3, 4], note: "Berdasarkan snapshot HPP saat transaksi (penjualan lama dan V2)." }; } },
     diskon: { label: "Diskon & komisi platform", range: true, async run(a, b) { const r = await reportDefs.ringkasan.run(a, b);
       return { summary: r.summary.filter(s => /Diskon|Komisi/.test(s[0])), cols: r.cols.filter((_, i) => [0, 1, 3, 4].includes(i)), rows: r.rows.map(x => [x[0], x[1], x[3], x[4]]), money: [2, 3], note: r.note }; } }
@@ -1964,9 +1981,10 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       e.preventDefault();
       const amount = nominalValue(openingForm.elements.saldo_awal.value);
       if (!Number.isFinite(amount) || amount < 0) { msg("Saldo awal tidak boleh negatif.", true); return; }
-      const { error } = await db.from("pengaturan_kas").update({ saldo_awal: amount }).eq("id", true);
+      if (!confirm("Simpan saldo awal? Perhitungan kas akan dimulai ulang dari sekarang.")) return;
+      const { error } = await db.from("pengaturan_kas").update({ saldo_awal: amount, mulai_pencatatan_pada: new Date().toISOString(), diperbarui_pada: new Date().toISOString() }).eq("id", true);
       if (error) { msg("Gagal memperbarui saldo awal: " + error.message, true); return; }
-      msg("Saldo awal kas berhasil diperbarui. Riwayat transaksi tetap dihitung dari tanggal awal pencatatan."); await renderReports();
+      msg("Saldo awal kas berhasil diperbarui. Perhitungan kas dimulai ulang dari sekarang."); await renderReports();
     };
     const cashForm = $("#cashMutationForm");
     formatNominalInput(cashForm.elements.jumlah);
@@ -2019,8 +2037,8 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
               toggle.textContent = expanded ? "▼ Tampilkan laporan" : "▲ Sembunyikan laporan";
             };
             section.querySelector("[data-report-csv]").onclick = () => {
-              const lines = [data.cols, ...data.rows].map(r => r.map(csvEsc).join(",")).join("\\n");
-              const url = URL.createObjectURL(new Blob(["\\ufeff" + lines], { type: "text/csv;charset=utf-8" }));
+              const lines = [data.cols, ...data.rows].map(r => r.map(csvEsc).join(",")).join("\n");
+              const url = URL.createObjectURL(new Blob(["\ufeff" + lines], { type: "text/csv;charset=utf-8" }));
               const link = document.createElement("a"); link.href = url; link.download = `laporan_${key}_${def.range ? from : "kini"}_${def.range ? to : ""}.csv`; link.click(); URL.revokeObjectURL(url);
             };
           } catch (err) {

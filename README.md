@@ -59,3 +59,10 @@ Pada database Amah Alfi yang terhubung, delapan bahan kemasan Patch 35 sudah dit
 - Kartu statistik Dashboard menggunakan warna gradasi, angka lebih menonjol, dan ikon dekoratif. Perubahan dibatasi pada `.dashboard-slot` sehingga kartu dan komponen di halaman Penjualan tidak diubah.
 - Tombol `Lihat stok` pada panel `Stok produk jadi` kini membuka halaman `Produk Jadi`; panel `Kondisi stok` tetap membuka `Stok Bahan`.
 - Tidak ada perubahan skema database atau migrasi SQL untuk Patch 38.
+
+
+## Patch 39 — Perbaikan bug
+- Nominal Rupiah dibaca apa adanya (500 = Rp500), tidak lagi otomatis ribuan.
+- Koreksi pembelian, saldo awal produk jadi, unduh CSV, saldo awal kas, dan diskon diperbaiki.
+- Kartu nilai rupiah disembunyikan dari tampilan karyawan.
+- Jalankan `14_patch39_perbaikan.sql` di Supabase SQL Editor.
