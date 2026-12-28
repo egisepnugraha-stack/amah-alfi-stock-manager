@@ -399,3 +399,362 @@ tbody tr:hover{background:#fafcf9}
 /* Patch42: kontrol tampil/sembunyi rincian pada setiap kategori laporan */
 .report-toggle-actions { margin: 12px 0; }
 .report-toggle-actions button[aria-expanded="true"] { background: #e8f4ef; color: #174b3b; }
+
+
+/* =========================================================
+   Amah Alfi · Modern POS (khusus halaman Penjualan)
+   ========================================================= */
+.pos-page { --pos-green:#126044; --pos-green-dark:#0b4934; --pos-soft:#edf6f0; --pos-line:#e2ebe5; }
+.pos-workspace { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(390px,.92fr); gap:18px; align-items:start; }
+.pos-page .panel { border:1px solid var(--pos-line); border-radius:18px; box-shadow:0 5px 22px rgba(22,66,45,.045); padding:20px; }
+.pos-section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:18px; }
+.pos-section-heading h2 { margin:3px 0 5px; font-size:21px; letter-spacing:-.45px; }
+.pos-section-heading p { margin:0; font-size:12px; line-height:1.5; }
+.pos-eyebrow { color:var(--pos-green); font-size:10px; font-weight:800; letter-spacing:1.25px; }
+.pos-count { background:var(--pos-soft); color:var(--pos-green); border-radius:999px; padding:7px 11px; font-size:11px; font-weight:750; white-space:nowrap; }
+.pos-page .paket-slot-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.pos-page .paket-slot { min-width:0; min-height:112px; border:1px solid var(--pos-line); border-radius:13px; background:#fff; padding:10px; transition:border-color .18s,transform .18s,box-shadow .18s; }
+.pos-page .paket-slot:has(.slot-pick:not(.empty)):hover { border-color:#9bc6ad; transform:translateY(-2px); box-shadow:0 7px 18px rgba(18,96,68,.09); }
+.pos-page .slot-head { display:flex; align-items:center; justify-content:space-between; color:#78867d; font-size:10px; margin-bottom:8px; }
+.pos-page .slot-edit { width:27px; height:27px; border:0; border-radius:8px; background:var(--pos-soft); color:var(--pos-green); }
+.pos-page .slot-pick { width:100%; min-height:57px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; padding:0; border:0; background:transparent; text-align:left; }
+.pos-page .slot-pick strong { color:#193c2c; font-size:12px; line-height:1.35; }
+.pos-page .slot-pick small { color:#728077; font-size:10px; line-height:1.4; }
+.pos-page .paket-slot.empty { border-style:dashed; background:#fbfdfb; }
+.pos-page .paket-slot.empty .slot-pick strong { color:var(--pos-green); }
+.pos-checkout { position:sticky; top:14px; }
+.pos-checkout-heading { margin-bottom:15px; }
+.pos-cart-icon { width:40px; height:40px; display:grid; place-items:center; border-radius:12px; background:var(--pos-soft); font-size:19px; }
+.pos-channel-grid,.pos-discount-grid,.pos-extra-settings { display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+.pos-page label { min-width:0; }
+.pos-page input,.pos-page select { border-radius:10px; border-color:#dce7df; min-height:40px; }
+.pos-cart-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:20px 0 8px; }
+.pos-cart-toolbar h3 { margin:0 0 3px; font-size:15px; }
+.pos-cart-toolbar small { font-size:10px; }
+.pos-add-actions { display:flex; gap:6px; }
+.pos-add-actions .small-btn { border-radius:9px; padding:8px 10px; font-size:11px; }
+.pos-helper { padding:10px 12px; border-radius:10px; background:#f6faf7; font-size:10px; line-height:1.5; margin:0 0 12px; }
+.pos-lines { display:grid; gap:10px; }
+.pos-page .v2-line { border:1px solid var(--pos-line); border-radius:12px; padding:12px; background:#fcfefc; }
+.pos-page .v2-grid { gap:9px; }
+.pos-page .v2-grid label,.pos-page .v2-sub label { font-size:10px; }
+.pos-page .v2-grid input,.pos-page .v2-grid select,.pos-page .v2-sub input,.pos-page .v2-sub select { font-size:12px; }
+.pos-extra-settings { align-items:center; margin-top:14px; padding:12px; border:1px solid var(--pos-line); border-radius:12px; background:#fbfdfb; }
+.pos-extra-settings label { font-size:11px; }
+.pos-auto-info { font-size:10px; line-height:1.55; padding:8px; border-radius:9px; background:var(--pos-soft); color:var(--pos-green); }
+.pos-discount-grid { margin-top:12px; }
+.pos-discount-grid label { font-size:11px; }
+.pos-page .pos-preview { margin-top:14px; border:1px solid #d8e9dd; border-radius:13px; background:#f4faf5; padding:14px; }
+.pos-page .pos-preview h3 { margin:0 0 9px; font-size:14px; }
+.pos-page .pos-preview .list-row { padding:5px 0; font-size:11px; }
+.pos-page .pos-preview .list-row:last-of-type { border-top:1px solid #d7e7dc; margin-top:5px; padding-top:10px; font-size:13px; }
+.pos-save-actions { display:grid; gap:8px; margin-top:14px; }
+.pos-save-actions .primary { width:100%; min-height:46px; border-radius:11px; background:var(--pos-green); font-weight:750; letter-spacing:.1px; }
+.pos-save-actions .muted { font-size:10px; line-height:1.45; text-align:center; }
+.pos-history { margin-top:18px; }
+.pos-history .pos-section-heading { margin-bottom:10px; }
+.pos-history .production-record { border:1px solid var(--pos-line); border-radius:11px; padding:10px 12px; margin:8px 0; }
+@media (max-width:1100px) {
+  .pos-workspace { grid-template-columns:minmax(0,1fr) minmax(340px,.9fr); gap:12px; }
+  .pos-page .panel { padding:15px; }
+  .pos-page .paket-slot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:820px) {
+  .pos-workspace { grid-template-columns:1fr; }
+  .pos-checkout { position:static; }
+  .pos-page .paket-slot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:560px) {
+  .pos-page .paket-slot-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pos-channel-grid,.pos-discount-grid,.pos-extra-settings { grid-template-columns:1fr; }
+  .pos-cart-toolbar { align-items:flex-start; flex-direction:column; }
+  .pos-page .panel { padding:13px; border-radius:14px; }
+}
+
+/* Katalog foto produk & paket untuk POS Amah Alfi */
+.catalog-photo-editor{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px;align-items:center;padding:13px;border:1px solid #e2ebe5;border-radius:12px;background:#fbfdfb;margin:12px 0}
+.catalog-photo-editor label{font-size:12px;font-weight:650;display:grid;gap:7px}
+.catalog-photo-editor input[type=file]{font-size:11px;max-width:100%}
+.catalog-photo-preview{height:112px;border:1px dashed #cbd9cf;border-radius:10px;background:#f2f7f3;display:grid;place-items:center;overflow:hidden;color:#829187;font-size:11px}
+.catalog-photo-preview img{width:100%;height:100%;object-fit:cover}
+.catalog-photo-editor .text-btn{grid-column:1/-1;justify-self:start}
+.pos-photo-card{overflow:hidden}
+.pos-photo-card .pos-card-photo{display:block;width:100%;height:104px;object-fit:cover;border-radius:9px;background:#edf4ef;margin:0 0 8px}
+.pos-photo-card .pos-card-placeholder{display:grid;place-items:center;font-size:30px;color:#71917e}
+.pos-product-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}
+.pos-product-heading h3{font-size:16px;margin:3px 0 0}
+.pos-product-heading input{max-width:210px;min-height:36px}
+.pos-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.pos-product-card{min-width:0;text-align:left;display:flex;flex-direction:column;gap:6px;padding:9px;border:1px solid #e2ebe5;border-radius:13px;background:#fff;cursor:pointer;transition:.18s}
+.pos-product-card:hover{border-color:#91bea2;transform:translateY(-2px);box-shadow:0 7px 18px #16422d12}
+.pos-product-card img,.pos-product-placeholder{width:100%;height:112px;object-fit:cover;border-radius:9px;background:#edf4ef}
+.pos-product-placeholder{display:grid;place-items:center;font-size:30px}
+.pos-product-name{font-size:12px;font-weight:750;color:#193c2c;line-height:1.35}
+.pos-product-meta{font-size:10px;color:#718077}
+.pos-product-add{margin-top:3px;padding:7px;text-align:center;border-radius:8px;background:#e4f2e8;color:#126044;font-size:11px;font-weight:750}
+@media(max-width:1100px){.pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.catalog-photo-editor{grid-template-columns:1fr}.catalog-photo-preview{height:150px}.pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-product-heading{align-items:flex-start;flex-direction:column}.pos-product-heading input{max-width:none;width:100%}}
+
+
+/* POS product catalog slots: configurable independently from master products */
+.pos-product-heading { display:flex;align-items:center;justify-content:space-between;gap:14px;margin:24px 0 14px;padding-top:18px;border-top:1px solid var(--pos-line); }
+.pos-product-heading h3 { margin:3px 0 0;font-size:17px; }
+.pos-product-heading input { max-width:190px; }
+.pos-product-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px; }
+.pos-product-grid .pos-product-card { min-width:0;position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:10px;border:1px solid var(--pos-line);border-radius:13px;background:#fff; }
+.pos-product-slot-head { display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;color:#78867d;font-size:10px; }
+.pos-product-slot-head .slot-edit { flex:0 0 27px; }
+.pos-product-slot-filled { padding:8px!important; }
+.pos-product-slot-add { display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:0;border:0;background:transparent;text-align:left;cursor:pointer; }
+.pos-product-slot-add img,.pos-product-slot-add .pos-product-placeholder { width:100%;height:100px;object-fit:cover;border-radius:9px;background:#edf5f0; }
+.pos-product-slot-add .pos-product-placeholder { display:grid;place-items:center;font-size:29px; }
+.pos-product-slot-add .pos-product-name { min-height:30px;font-size:11px;font-weight:750;line-height:1.35;color:#193c2c; }
+.pos-product-slot-add .pos-product-meta { font-size:10px;color:#728077; }
+.pos-product-slot-add .pos-product-add { display:block;text-align:center;padding:8px 5px;border-radius:8px;background:#e1f1e7;color:#126044;font-size:10px;font-weight:750; }
+.pos-product-slot-empty { min-height:190px;justify-content:flex-start;border-style:dashed!important;background:#fbfdfb!important; }
+.pos-product-slot-pick { min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:#126044;cursor:pointer; }
+.pos-product-slot-pick strong { font-size:12px; }
+.pos-product-slot-pick small { color:#7a8980;font-size:10px; }
+.pos-product-slot-edit { min-height:190px;justify-content:flex-start; }
+.pos-product-slot-edit select { width:100%;font-size:11px; }
+@media(max-width:1100px){.pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:560px){.pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.pos-product-heading{align-items:flex-start;flex-direction:column}.pos-product-heading input{max-width:none;width:100%}}
+
+/* =========================================================
+   POS nyaman untuk PC: katalog bertab + keranjang ringkas
+   Semua aturan dibatasi pada halaman Penjualan.
+   ========================================================= */
+.pos-page .pos-workspace {
+  grid-template-columns: minmax(0, 1.16fr) minmax(410px, .84fr);
+  gap: 16px;
+  align-items: start;
+}
+.pos-page .pos-catalog { min-width: 0; }
+.pos-catalog-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 5px;
+  margin: 0 0 16px;
+  border: 1px solid var(--pos-line);
+  border-radius: 13px;
+  background: #f5f8f6;
+}
+.pos-catalog-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #52645a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .18s ease;
+}
+.pos-catalog-tab span {
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: #e7eee9;
+  color: #63746a;
+  font-size: 10px;
+  font-weight: 650;
+}
+.pos-catalog-tab.active {
+  border-color: #d5e8db;
+  background: #fff;
+  color: var(--pos-green);
+  box-shadow: 0 2px 8px rgba(20,70,45,.07);
+}
+.pos-catalog-tab.active span { background: var(--pos-soft); color: var(--pos-green); }
+.pos-catalog-panel[hidden] { display: none !important; }
+.pos-catalog-panel-head { display:flex; align-items:center; justify-content:space-between; margin: 0 0 11px; }
+.pos-catalog-panel-head strong, .pos-product-heading strong { display:block; color:#193c2c; font-size:13px; }
+.pos-catalog-panel-head small, .pos-product-heading small { display:block; margin-top:4px; font-size:10px; line-height:1.45; }
+.pos-page .paket-slot-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+.pos-page .paket-slot { min-height: 0; padding: 9px; }
+.pos-page .pos-card-photo { height: 94px; margin-bottom: 7px; }
+.pos-page .slot-head { margin-bottom: 5px; }
+.pos-page .slot-pick { min-height: 48px; gap: 4px; }
+.pos-page .slot-pick strong { font-size: 11px; }
+.pos-page .slot-pick small { font-size: 10px; }
+.pos-page .pos-product-heading {
+  margin: 0 0 13px;
+  padding: 0;
+  border: 0;
+}
+.pos-page .pos-product-heading input { width: min(230px, 48%); max-width: none; }
+.pos-page .pos-product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+.pos-page .pos-product-card { padding: 9px; }
+.pos-page .pos-product-slot-add img,
+.pos-page .pos-product-slot-add .pos-product-placeholder { height: 112px; }
+.pos-page .pos-product-slot-empty,
+.pos-page .pos-product-slot-edit { min-height: 185px; }
+.pos-page .pos-checkout {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 92px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.pos-page .pos-checkout::-webkit-scrollbar { width: 7px; }
+.pos-page .pos-checkout::-webkit-scrollbar-thumb { border-radius: 10px; background: #d6e2da; }
+.pos-page .pos-checkout-heading h2 { font-size: 19px; }
+.pos-page .pos-channel-grid { grid-template-columns: 1fr; gap: 9px; }
+.pos-page .pos-channel-grid input,
+.pos-page .pos-channel-grid select { min-height: 38px; }
+.pos-page .pos-cart-toolbar { margin: 15px 0 8px; }
+.pos-page .pos-helper { padding: 8px 10px; font-size: 10px; }
+.pos-page .pos-lines { gap: 8px; }
+.pos-page .v2-line { padding: 10px; }
+.pos-page .v2-grid { gap: 7px; }
+.pos-page .v2-grid label { font-size: 10px; }
+.pos-page .v2-grid input,
+.pos-page .v2-grid select { min-height: 35px; padding: 6px 8px; }
+.pos-page .v2-sub { gap: 7px; padding-top: 8px; }
+.pos-page .pos-extra-settings { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
+.pos-page .pos-discount-grid { gap: 8px; }
+.pos-page .pos-discount-grid input { min-height: 36px; }
+.pos-page .pos-preview { padding: 11px; }
+.pos-page .pos-save-actions { position: sticky; bottom: -1px; z-index: 2; padding: 10px 0 2px; background: rgba(255,255,255,.97); }
+.pos-page .pos-save-actions .primary { min-height: 44px; }
+@media (max-width: 1250px) {
+  .pos-page .pos-workspace { grid-template-columns: minmax(0, 1fr) minmax(380px, .9fr); gap: 12px; }
+  .pos-page .paket-slot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pos-page .pos-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 950px) {
+  .pos-page .pos-workspace { grid-template-columns: minmax(0, 1fr); }
+  .pos-page .pos-checkout { position: static; max-height: none; overflow: visible; }
+  .pos-page .pos-channel-grid { grid-template-columns: 1fr 1fr; }
+  .pos-page .pos-product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .pos-catalog-tab { font-size: 11px; gap: 5px; padding: 8px 6px; }
+  .pos-page .paket-slot-grid,
+  .pos-page .pos-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pos-page .pos-channel-grid { grid-template-columns: 1fr; }
+  .pos-page .pos-product-heading { align-items: stretch; flex-direction: column; }
+  .pos-page .pos-product-heading input { width: 100%; }
+}
+
+/* Penataan ulang sesuai alur kasir: katalog + ringkasan di atas, item pesanan di bawah */
+.pos-page .pos-form { display:block; }
+.pos-page .pos-workspace {
+  grid-template-columns:minmax(0,1.38fr) minmax(350px,.72fr);
+  align-items:stretch;
+  gap:16px;
+}
+.pos-page .pos-summary-panel {
+  position:static;
+  top:auto;
+  max-height:none;
+  height:fit-content;
+  min-width:0;
+  overflow:visible;
+}
+.pos-page .pos-summary-panel .pos-checkout-heading { margin-bottom:12px; }
+.pos-page .pos-summary-panel .pos-preview { margin-top:0; }
+.pos-page .pos-summary-panel .pos-preview h3 { font-size:13px; }
+.pos-page .pos-summary-panel .pos-save-actions { position:static; padding:10px 0 0; background:transparent; }
+.pos-page .pos-order-items { width:100%; margin-top:16px; }
+.pos-page .pos-order-heading { align-items:center; margin-bottom:14px; }
+.pos-page .pos-order-heading h2 { margin:3px 0 4px; }
+.pos-page .pos-order-meta {
+  display:grid;
+  grid-template-columns:minmax(220px,.7fr) minmax(280px,1.3fr);
+  gap:12px;
+  padding:13px;
+  margin-bottom:12px;
+  border:1px solid var(--pos-line);
+  border-radius:12px;
+  background:#fbfdfb;
+}
+.pos-page .pos-order-meta label { margin:0; font-size:11px; }
+.pos-page .pos-order-meta input,
+.pos-page .pos-order-meta select { min-height:39px; }
+.pos-page .pos-order-items .pos-helper { margin:0 0 12px; }
+.pos-page .pos-order-items .pos-lines { display:grid; gap:10px; }
+.pos-page .pos-order-items .v2-line { margin:0; padding:13px; }
+.pos-page .pos-order-items .v2-grid {
+  grid-template-columns:minmax(180px,1.6fr) minmax(90px,.55fr) minmax(150px,1fr) minmax(145px,1fr) minmax(120px,.8fr) 36px;
+  gap:11px;
+}
+.pos-page .pos-order-items .v2-grid label { font-size:11px; }
+.pos-page .pos-order-items .v2-grid input,
+.pos-page .pos-order-items .v2-grid select { min-height:39px; padding:8px 9px; }
+.pos-page .pos-order-bottom {
+  display:grid;
+  grid-template-columns:minmax(260px,1.2fr) minmax(280px,.8fr);
+  gap:14px;
+  align-items:start;
+  margin-top:14px;
+  padding-top:14px;
+  border-top:1px solid var(--pos-line);
+}
+.pos-page .pos-order-bottom .pos-extra-settings { margin:0; }
+.pos-page .pos-order-bottom .pos-discount-grid { margin:0; grid-template-columns:1fr 1fr; }
+.pos-page .pos-order-bottom .pos-discount-grid label { font-size:11px; }
+.pos-page .pos-order-items .pos-add-actions .small-btn { min-height:36px; }
+@media (max-width:1250px) {
+  .pos-page .pos-workspace { grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr); }
+  .pos-page .pos-order-items .v2-grid { grid-template-columns:minmax(150px,1.4fr) minmax(75px,.55fr) minmax(125px,1fr) minmax(120px,1fr) minmax(110px,.8fr) 34px; gap:8px; }
+}
+@media (max-width:1050px) {
+  .pos-page .pos-workspace { grid-template-columns:minmax(0,1fr); }
+  .pos-page .pos-summary-panel { order:2; }
+  .pos-page .pos-catalog { order:1; }
+  .pos-page .pos-order-meta { grid-template-columns:1fr 1fr; }
+  .pos-page .pos-order-items .v2-grid { grid-template-columns:1.4fr .7fr 1fr 1fr; }
+  .pos-page .pos-order-items .v2-grid label:nth-of-type(5) { grid-column:span 2; }
+}
+@media (max-width:700px) {
+  .pos-page .pos-order-heading { align-items:flex-start; flex-direction:column; }
+  .pos-page .pos-order-meta,
+  .pos-page .pos-order-bottom { grid-template-columns:1fr; }
+  .pos-page .pos-order-items .v2-grid { grid-template-columns:1fr 1fr; }
+  .pos-page .pos-order-items .v2-grid label:first-child,
+  .pos-page .pos-order-items .v2-grid label:nth-of-type(3) { grid-column:1/-1; }
+  .pos-page .pos-order-items .v2-grid label:nth-of-type(5) { grid-column:auto; }
+}
+
+
+/* Keep sale channel and optional note directly above transaction summary */
+.pos-page .pos-transaction-meta {
+  margin-bottom:16px;
+  padding:13px;
+  border:1px solid var(--pos-line);
+  border-radius:13px;
+  background:#fbfdfb;
+}
+.pos-page .pos-transaction-meta-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:9px;
+  font-size:11px;
+  font-weight:700;
+}
+.pos-page .pos-transaction-meta-heading .muted { font-size:10px; font-weight:400; }
+.pos-page .pos-transaction-meta .pos-order-meta {
+  display:grid;
+  grid-template-columns:minmax(125px,.85fr) minmax(150px,1.15fr);
+  gap:10px;
+  padding:0;
+  margin:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+.pos-page .pos-transaction-meta .pos-order-meta label { margin:0; font-size:10px; }
+.pos-page .pos-transaction-meta .pos-order-meta input,
+.pos-page .pos-transaction-meta .pos-order-meta select { min-height:38px; }
+@media(max-width:560px) {
+  .pos-page .pos-transaction-meta .pos-order-meta { grid-template-columns:1fr; }
+}

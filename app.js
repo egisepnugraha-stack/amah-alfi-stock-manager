@@ -1248,10 +1248,13 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       <div class="two-col"><label>Berat adonan standar (g, opsional)<input name="berat" type="number" min="0" step="any" value="${v?.berat_adonan_standar ?? ""}"></label>
       <div><label class="check-row"><input type="checkbox" name="aktif" ${p?.aktif === false ? "" : "checked"}> Produk aktif</label>
       <label class="check-row"><input type="checkbox" name="subs" ${p?.boleh_substitusi ? "checked" : ""}> Boleh jadi pengganti / digantikan (substitusi)</label></div></div>
+      <div class="catalog-photo-editor"><label>Foto produk (opsional)<input id="produkFotoInput" name="foto" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG, WEBP · maksimal 5 MB. Foto tampil di katalog POS.</small></label><div class="catalog-photo-preview" id="produkFotoPreview">${p?.foto_path ? `<img src="${esc(fotoKatalogUrl(p.foto_path))}" alt="Foto produk">` : `<span>Belum ada foto</span>`}</div>${p?.foto_path ? `<button type="button" class="text-btn" id="hapusFotoProduk">Hapus foto produk</button>` : ""}</div>
       <div class="panel-head ingredient-head"><h3>Bahan isian per produk</h3><button type="button" class="small-btn" id="addIsi">+ Bahan isian</button></div>
       <div id="isiRows"></div><p class="muted">Satuan isian otomatis mengikuti satuan stok bahan. Isian hanya disimpan bila resep dipilih.</p>
       <div class="editor-actions"><button class="primary" type="submit">Simpan produk</button><button type="button" class="text-btn" id="cancelProd">Batal</button></div></form></div>`;
     bindMoneyInput($("#prodForm [name=harga]"));
+    const pf=$("#produkFotoInput"), pp=$("#produkFotoPreview"); pf.onchange=()=>{const file=pf.files?.[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5*1024*1024){pf.value="";msg("Foto harus JPG, PNG, WEBP dan maksimal 5 MB.",true);return;}pp.innerHTML=`<img src="${URL.createObjectURL(file)}" alt="Pratinjau foto produk">`;};
+    if(p) $("#hapusFotoProduk")?.addEventListener("click",async()=>{const b=$("#hapusFotoProduk");b.disabled=true;try{await hapusFotoKatalog("produk_jadi",p.id,p.foto_path);await loadAll();productEditor(p.id);msg("Foto produk dihapus.");}catch(err){b.disabled=false;msg("Foto gagal dihapus: "+err.message,true);}});
     const rows = $("#isiRows");
     const addIsi = (x) => {
       const d = document.createElement("div"); d.className = "two-col isi-row";
@@ -1274,6 +1277,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         p_berat_standar: f.elements.berat.value ? Number(f.elements.berat.value) : null, p_isian: isian
       });
       if (error) { msg("Produk gagal disimpan: " + error.message + (/function|schema cache/i.test(error.message) ? MIGRASI_HINT : ""), true); return; }
+      const fotoFile=f.elements.foto.files?.[0]; if(fotoFile){try{const fotoPath=await simpanFotoKatalog("produk",data,fotoFile,p?.foto_path);const {error:fe}=await db.from("produk_jadi").update({foto_path:fotoPath}).eq("id",data);if(fe)throw fe;}catch(err){msg("Produk tersimpan, tetapi foto gagal disimpan: "+err.message,true);return;}}
       await loadAll(); await renderProdukJadi(); msg(`Produk tersimpan (ID ${data}).`);
     };
     box.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1340,6 +1344,18 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     });
   };
 
+  // Foto katalog bersama untuk produk jadi dan paket (Supabase Storage).
+  const FOTO_KATALOG_BUCKET = "amah-alfi-foto-katalog";
+  function fotoKatalogUrl(path) { if (!path) return ""; if (/^https?:\/\//i.test(path)) return path; return db.storage.from(FOTO_KATALOG_BUCKET).getPublicUrl(path).data.publicUrl; }
+  async function simpanFotoKatalog(jenis, id, file, pathLama) {
+    if (!file) return pathLama || null; if (!isOwner()) throw new Error("Hanya pemilik yang boleh mengubah foto katalog.");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Format foto harus JPG, PNG, atau WEBP."); if (file.size > 5*1024*1024) throw new Error("Ukuran foto maksimal 5 MB.");
+    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg", path = `${jenis}/${id}/${Date.now()}.${ext}`;
+    const { error } = await db.storage.from(FOTO_KATALOG_BUCKET).upload(path,file,{upsert:true,contentType:file.type,cacheControl:"3600"}); if(error) throw error;
+    if(pathLama && !/^https?:\/\//i.test(pathLama)){ const {error:re}=await db.storage.from(FOTO_KATALOG_BUCKET).remove([pathLama]); if(re) console.warn(re.message); } return path;
+  }
+  async function hapusFotoKatalog(tabel,id,path){ if(!isOwner()) throw new Error("Hanya pemilik yang boleh menghapus foto."); const {error}=await db.from(tabel).update({foto_path:null}).eq("id",id); if(error) throw error; if(path && !/^https?:\/\//i.test(path)){const {error:re}=await db.storage.from(FOTO_KATALOG_BUCKET).remove([path]); if(re) console.warn(re.message);} }
+
   // ---------------------------------------------------------------- Paket & bahan kemasan
   async function renderPaket() {
     const page = $("#paketPage"); if (!isOwner()) return denied(page);
@@ -1372,12 +1388,15 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     const bahanOpts = (kategori, sel) => bahan.filter(b => kategoriBahan(b) === kategori || Number(sel) === Number(b.id)).map(b => `<option value="${b.id}" ${Number(sel) === Number(b.id) ? "selected" : ""}>${esc(b.nama)} (stok ${displayStock(b.jumlah, b.satuan)})</option>`).join("");
     const prodOpts = sel => produk.filter(x => x.aktif !== false).map(x => `<option value="${x.id}" ${Number(sel) === Number(x.id) ? "selected" : ""}>${esc(x.nama_produk)} (${esc(x.satuan_jual)})</option>`).join("");
     box.innerHTML = `<div class="panel"><h2>${p ? "Ubah paket" : "Paket baru"}</h2><form id="paketForm"><div class="two-col"><label>Nama paket<input name="nama" required maxlength="60" value="${esc(p?.nama || "")}"></label><label>Harga offline (Rp)<input name="harga" type="text" inputmode="numeric" value="${p?.harga_standar ?? 0}"></label></div>
+      <div class="catalog-photo-editor"><label>Foto paket (opsional)<input id="paketFotoInput" name="foto" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG, WEBP · maksimal 5 MB. Foto tampil di kartu POS.</small></label><div class="catalog-photo-preview" id="paketFotoPreview">${p?.foto_path ? `<img src="${esc(fotoKatalogUrl(p.foto_path))}" alt="Foto paket">` : `<span>Belum ada foto</span>`}</div>${p?.foto_path ? `<button type="button" class="text-btn" id="hapusFotoPaket">Hapus foto paket</button>` : ""}</div>
       <div class="panel"><h3>Harga jual per platform</h3><p class="muted">Isi harga jual yang ingin kamu pasang di masing-masing aplikasi. Harga ini disimpan tetap. Perubahan komisi tidak akan mengubahnya.</p><div class="three-col">${kanalPlatform.map(k => { const row = hargaPaketKanal.find(x => Number(x.paket_id)===Number(p?.id) && x.kanal===k); return `<label>${namaKanal[k]} (Rp)<input name="harga_${k}" type="text" inputmode="numeric" placeholder="Wajib diisi" value="${row && row.harga_manual != null ? row.harga_manual : ""}" required></label>`; }).join("")}</div></div>
       <label class="check-row"><input type="checkbox" name="aktif" ${p && !p.aktif ? "" : "checked"}> Paket aktif</label>
       <div class="panel-head ingredient-head"><h3>Komponen</h3><button type="button" class="small-btn" id="addKomp">+ Komponen</button></div><div id="kompRows"></div>
       <div class="editor-actions"><button class="primary" type="submit">Simpan paket</button>${p ? '<button type="button" class="text-btn" id="deletePaketBtn">Hapus paket</button>' : ''}<button type="button" class="text-btn" id="cancelPaket">Batal</button></div></form></div>`;
     box.querySelectorAll('#paketForm input[name^="harga_"]').forEach(bindMoneyInput);
     bindMoneyInput(box.querySelector('#paketForm [name="harga"]'));
+    const pf = $("#paketFotoInput"), pp = $("#paketFotoPreview"); pf.onchange = () => { const file=pf.files?.[0]; if(!file)return; if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5*1024*1024){pf.value="";msg("Foto harus JPG, PNG, WEBP dan maksimal 5 MB.",true);return;} pp.innerHTML=`<img src="${URL.createObjectURL(file)}" alt="Pratinjau foto paket">`; };
+    if(p) $("#hapusFotoPaket")?.addEventListener("click",async()=>{const b=$("#hapusFotoPaket");b.disabled=true;try{await hapusFotoKatalog("paket",p.id,p.foto_path);await loadPaket();paketEditor(p.id);msg("Foto paket dihapus.");}catch(err){b.disabled=false;msg("Foto gagal dihapus: "+err.message,true);}});
     const rows = $("#kompRows");
     const add = k => { const d = document.createElement("div"); d.className = "komp-row komp-row3";
       const savedBahan = k?.bahan_id ? bahan.find(x => Number(x.id) === Number(k.bahan_id)) : null;
@@ -1416,7 +1435,8 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const priceRows = hargaKanal.map(x => ({ paket_id: data, kanal: x.kanal, harga_manual: x.nilai }));
       const { error: priceError } = await db.from("paket_harga_kanal").upsert(priceRows, { onConflict: "paket_id,kanal" });
       if (priceError) { msg("Paket tersimpan, tetapi harga platform gagal disimpan: " + priceError.message, true); return; }
-      await renderPaket(); msg(`Paket dan harga per kanal tersimpan (ID ${data}).`);
+      const fotoFile=f.elements.foto.files?.[0]; if(fotoFile){try{const fotoPath=await simpanFotoKatalog("paket",data,fotoFile,p?.foto_path);const {error:fe}=await db.from("paket").update({foto_path:fotoPath}).eq("id",data);if(fe)throw fe;}catch(err){msg("Paket tersimpan, tetapi foto gagal disimpan: "+err.message,true);await loadPaket();await renderPaket();return;}}
+      await loadPaket(); await renderPaket(); msg(`Paket dan harga per kanal tersimpan (ID ${data}).`);
     };
     box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -1437,19 +1457,68 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     const PREF_KEY = "amah_penjualan_v2_prefs_v1";
     let salesPrefs = {}; try { salesPrefs = JSON.parse(localStorage.getItem(PREF_KEY) || "{}") || {}; } catch (_) { salesPrefs = {}; }
     const saveSalesPrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(salesPrefs)); } catch (_) {} };
-    page.innerHTML = `<div class="panel"><div class="panel-head"><h2>Paket cepat</h2><span class="muted" style="font-size:11px">Ketuk kartu untuk menambah ke penjualan · ✎ untuk ganti paket</span></div><div id="v2Slots" class="paket-slot-grid"></div></div>
-      <div class="panel"><h2>Catat penjualan</h2><form id="v2Form">
-      <div class="two-col"><label>Kanal<select name="kanal"><option value="langsung">Langsung / Offline</option><option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option><option value="tiktokshop">TikTok Shop</option></select></label>
-      <label>Catatan (opsional)<input name="catatan" maxlength="500"></label></div>
-      <div class="panel-head ingredient-head"><h3>Paket &amp; produk</h3><span><button type="button" class="small-btn" id="v2AddPaket">+ Paket</button> <button type="button" class="small-btn" id="v2AddProduk">+ Produk satuan</button></span></div>
-      <p class="muted">Pilih dus/wadah utama pada setiap paket. Plastik Cuko, timun, sambal, dan kantong luar dihitung otomatis; ukuran kantong luar bisa diganti bila diperlukan. Setiap pempek satuan tambahan otomatis memakai 20 ml Cuko.</p>
-      <div id="v2Lines"></div><div id="v2Short"></div>
-      <div class="two-col"><label>Kantong plastik luar<select id="v2OuterBag"><option value="auto">Otomatis</option><option value="">Tidak digunakan</option>${kantongList.map(b => `<option value="${b.id}">${esc(b.nama)}</option>`).join("")}</select><small class="muted">Ukuran dipilih otomatis dari jumlah dus. Bisa diganti jika diperlukan.</small></label><div id="v2AutoPackagingInfo" class="muted" style="align-self:center">Plastik cuko, timun, dan sambal dihitung otomatis dari isi paket.</div></div>
-      <div class="two-col"><label>Diskon total (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label><label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label></div>
-      <div class="preview" id="v2Preview"></div>
-      <div class="editor-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button><span class="muted">Stok produk, Cuko otomatis, dus, perlengkapan per dus, plastik, sendok, dan kantong luar dipotong atomik. Transaksi ditolak bila stok kurang.</span></div></form></div>
-      <div class="panel"><h2>Riwayat penjualan (30 terakhir)</h2><div id="v2Hist" class="muted">Memuat...</div></div>`;
+    page.innerHTML = `<div class="pos-page">
+      <form id="v2Form" class="pos-form">
+        <div class="pos-workspace">
+          <section class="panel pos-catalog">
+            <div class="pos-section-heading"><div><span class="pos-eyebrow">KATALOG PENJUALAN</span><h2>Pilih menu</h2><p class="muted">Pilih paket atau produk untuk memasukkannya ke keranjang.</p></div><span class="pos-count">12 slot per katalog</span></div>
+            <div class="pos-catalog-tabs" role="tablist" aria-label="Jenis katalog">
+              <button type="button" class="pos-catalog-tab active" data-catalog-tab="paket" role="tab" aria-selected="true">📦 Paket Cepat <span>12 slot</span></button>
+              <button type="button" class="pos-catalog-tab" data-catalog-tab="produk" role="tab" aria-selected="false">🍽️ Produk Satuan <span>12 slot</span></button>
+            </div>
+            <div class="pos-catalog-panel" data-catalog-panel="paket" role="tabpanel">
+              <div class="pos-catalog-panel-head"><div><strong>Paket Cepat</strong><small class="muted">Ketuk kartu untuk menambahkan. Ikon pensil untuk mengganti paket.</small></div></div>
+              <div id="v2Slots" class="paket-slot-grid"></div>
+            </div>
+            <div class="pos-catalog-panel" data-catalog-panel="produk" role="tabpanel" hidden>
+              <div class="pos-product-heading"><div><strong>Produk Satuan</strong><small class="muted">Pilih produk atau atur kartu melalui ikon pensil.</small></div><input id="posProductSearch" type="search" placeholder="Cari produk..."></div>
+              <div id="posProductGrid" class="pos-product-grid"></div>
+            </div>
+          </section>
+          <section class="panel pos-checkout pos-summary-panel">
+            <div class="pos-transaction-meta">
+              <div class="pos-transaction-meta-heading"><span class="pos-eyebrow">TRANSAKSI BARU</span><span class="muted">Informasi penjualan</span></div>
+              <div class="pos-order-meta">
+                <label>Kanal penjualan<select name="kanal"><option value="langsung">Langsung / Offline</option><option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option><option value="tiktokshop">TikTok Shop</option></select></label>
+                <label>Catatan (opsional)<input name="catatan" maxlength="500" placeholder="Tambahkan catatan pesanan..."></label>
+              </div>
+            </div>
+            <div class="pos-section-heading pos-checkout-heading"><div><span class="pos-eyebrow">RINGKASAN TRANSAKSI</span><h2>Ringkasan sementara</h2><p class="muted">Periksa total dan estimasi sebelum menyimpan.</p></div><span class="pos-cart-icon" aria-hidden="true">🧾</span></div>
+            <div class="preview pos-preview" id="v2Preview"></div>
+            <div class="editor-actions pos-save-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button><span class="muted">Nilai final dihitung database. Stok dan pemakaian otomatis dipotong setelah transaksi berhasil.</span></div>
+          </section>
+        </div>
+        <section class="panel pos-order-items">
+          <div class="pos-section-heading pos-order-heading"><div><span class="pos-eyebrow">DETAIL TRANSAKSI</span><h2>Item pesanan</h2><p class="muted">Tambah paket atau produk satuan, lalu atur jumlah, harga, dan kemasannya.</p></div><div class="pos-add-actions"><button type="button" class="small-btn" id="v2AddPaket">+ Paket</button><button type="button" class="small-btn" id="v2AddProduk">+ Produk</button></div></div>
+          <p class="pos-helper muted">Pemakaian Cuko, perlengkapan, kemasan, dan kantong luar dihitung otomatis sesuai aturan Amah Alfi.</p>
+          <div id="v2Lines" class="pos-lines"></div><div id="v2Short"></div>
+          <div class="pos-order-bottom">
+            <div class="pos-extra-settings">
+              <label>Kantong plastik luar<select id="v2OuterBag"><option value="auto">Otomatis</option><option value="">Tidak digunakan</option>${kantongList.map(b => `<option value="${b.id}">${esc(b.nama)}</option>`).join("")}</select><small class="muted">Ukuran dipilih otomatis dari jumlah dus, bisa diganti manual.</small></label>
+              <div id="v2AutoPackagingInfo" class="pos-auto-info muted">Plastik cuko, timun, dan sambal dihitung otomatis dari isi paket.</div>
+            </div>
+            <div class="pos-discount-grid">
+              <label>Diskon total (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label>
+              <label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label>
+            </div>
+          </div>
+        </section>
+      </form>
+      <div class="panel pos-history"><div class="pos-section-heading"><div><span class="pos-eyebrow">AKTIVITAS TERBARU</span><h2>Riwayat penjualan</h2><p class="muted">30 transaksi terakhir</p></div></div><div id="v2Hist" class="muted">Memuat...</div></div>
+    </div>`;
     const f = $("#v2Form");
+    // Tab katalog: menampilkan satu jenis katalog pada satu waktu agar area kasir lebih lega.
+    const setCatalogTab = name => {
+      document.querySelectorAll(".pos-catalog-tab").forEach(btn => {
+        const active = btn.dataset.catalogTab === name;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      document.querySelectorAll(".pos-catalog-panel").forEach(panel => {
+        panel.hidden = panel.dataset.catalogPanel !== name;
+      });
+    };
+    document.querySelectorAll(".pos-catalog-tab").forEach(btn => btn.addEventListener("click", () => setCatalogTab(btn.dataset.catalogTab)));
     const qtyBase = L => { const q = Number(L.qty) || 0; return L.tipe === "produk" && isMl(prodById(L.ref)) && L.unit === "botol" ? q * 1000 : q; };
     // Harga Cuko saat satuan ml adalah harga tepat per 1 ml (contoh Rp100/ml),
     // bukan nominal Rupiah umum yang menganggap angka pendek sebagai ribuan.
@@ -1670,7 +1739,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const hppB = Object.entries(bn).reduce((n, [id, q]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return n + (b && !b.tanpa_hpp ? q * Number(b.harga_rata_rata) : 0); }, 0);
       const dsk = moneyValue(f.elements.diskon.value), pct = f.elements.kanal.value === "langsung" ? 0 : Number(f.elements.komisi_persen.value || 0), total = subtotal - dsk, kms = Math.round(total * pct) / 100, laba = total - hppP - hppK - hppB - kms;
       const autoCuko = cukoAutoQty();
-      $("#v2Preview").innerHTML = `<h3>Ringkasan sementara</h3><div class="list-row"><span>Subtotal</span><b>${rupiah(subtotal)}</b></div><div class="list-row"><span>Diskon</span><b>${rupiah(dsk)}</b></div><div class="list-row"><span>Total penjualan</span><b>${rupiah(total)}</b></div>
+      $("#v2Preview").innerHTML = `<h3>Perhitungan transaksi</h3><div class="list-row"><span>Subtotal</span><b>${rupiah(subtotal)}</b></div><div class="list-row"><span>Diskon</span><b>${rupiah(dsk)}</b></div><div class="list-row"><span>Total penjualan</span><b>${rupiah(total)}</b></div>
         ${autoCuko > 0 ? `<div class="list-row"><span>Cuko otomatis untuk pempek tambahan</span><b>${fmt(autoCuko)} ml</b></div>` : ""}
         <div class="list-row"><span>Estimasi HPP produk (termasuk Cuko)</span><b>${rupiah(hppP)}</b></div><div class="list-row"><span>Estimasi biaya seluruh kemasan (dus, plastik, kantong)</span><b>${rupiah(hppK)}</b></div>${hppB > 0 || Object.keys(bn).length ? `<div class="list-row"><span>Estimasi biaya bahan komponen</span><b>${rupiah(hppB)}</b></div>` : ""}<div class="list-row"><span>Komisi platform (${fmt(pct)}%)</span><b>${rupiah(kms)}</b></div>
         <div class="list-row"><span>Estimasi laba bersih</span><b class="${laba < 0 ? "red-text" : ""}">${rupiah(laba)}</b></div><small class="muted">Nilai final dihitung database.</small>`;
@@ -1697,7 +1766,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         if (editSlot === i) return `<article class="paket-slot">${head}<select data-slotsel="${i}"><option value="">Kosongkan slot</option>${aktif().map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? "selected" : ""}>${esc(x.nama)}</option>`).join("")}</select></article>`;
         if (!p) return `<article class="paket-slot empty">${head}<button type="button" class="slot-pick" data-edit="${i}"><strong>+ Pilih paket</strong><small>Slot kosong</small></button></article>`;
         const t = tersedia(p.id);
-        return `<article class="paket-slot">${head}<button type="button" class="slot-pick" data-pick="${p.id}"><strong>${esc(p.nama)}</strong><small>${hargaPaketUntuk(p, f.elements.kanal.value) > 0 ? rupiah(hargaPaketUntuk(p, f.elements.kanal.value)) : "Harga belum diatur"} · ${t === null ? "komponen kosong" : `tersedia ${fmt(t)}`}</small></button></article>`;
+        return `<article class="paket-slot pos-photo-card">${head}${p.foto_path ? `<img class="pos-card-photo" src="${esc(fotoKatalogUrl(p.foto_path))}" alt="${esc(p.nama)}" loading="lazy">` : `<div class="pos-card-photo pos-card-placeholder">📦</div>`}<button type="button" class="slot-pick" data-pick="${p.id}"><strong>${esc(p.nama)}</strong><small>${hargaPaketUntuk(p, f.elements.kanal.value) > 0 ? rupiah(hargaPaketUntuk(p, f.elements.kanal.value)) : "Harga belum diatur"} · ${t === null ? "komponen kosong" : `tersedia ${fmt(t)}`}</small></button></article>`;
       }).join("");
     };
     const addPaketLine = id => {
@@ -1707,6 +1776,48 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       else { const h = hargaPaketUntuk(p, f.elements.kanal.value); lines.push({ id: ++uid, tipe: "paket", ref: String(id), qty: 1, unit: "ml", harga: h > 0 ? h : "", subs: [], kemasan: salesPrefs.kemasan || "", jumlah_kemasan: 1, kemasanManual: false }); }
       drawLines(); $("#v2Lines").scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
+    // ---- Katalog produk satuan: 12 slot yang dapat diatur pemilik, terpisah dari data master produk ----
+    const PRODUCT_SLOT_KEY = "amah_penjualan_produk_slots_v1", PRODUCT_SLOT_N = 12;
+    const produkAktifJual = () => produk.filter(x => x.aktif !== false && x.satuan_jual !== "ml");
+    let productSlots;
+    try { productSlots = JSON.parse(localStorage.getItem(PRODUCT_SLOT_KEY) || "null"); } catch (_) { productSlots = null; }
+    if (!Array.isArray(productSlots)) productSlots = produkAktifJual().slice(0, PRODUCT_SLOT_N).map(p => String(p.id));
+    productSlots = Array.from({ length: PRODUCT_SLOT_N }, (_, i) => {
+      const id = productSlots[i];
+      return id && produkAktifJual().some(p => String(p.id) === String(id)) ? String(id) : "";
+    });
+    let editProductSlot = -1, productSearch = "";
+    const saveProductSlots = () => { try { localStorage.setItem(PRODUCT_SLOT_KEY, JSON.stringify(productSlots)); } catch (_) {} };
+    const drawProductCatalog = () => {
+      const query = productSearch.trim().toLocaleLowerCase();
+      const visibleSlots = productSlots.map((id, i) => ({ id, i })).filter(x => {
+        if (!query) return true;
+        const p = produk.find(y => String(y.id) === String(x.id));
+        return p && p.nama_produk.toLocaleLowerCase().includes(query);
+      });
+      $("#posProductGrid").innerHTML = visibleSlots.map(({ id, i }) => {
+        const p = id ? produk.find(x => String(x.id) === String(id) && x.aktif !== false && x.satuan_jual !== "ml") : null;
+        const head = `<div class="pos-product-slot-head"><span>Slot ${i + 1}</span><button type="button" class="slot-edit" data-product-edit="${i}" title="Ganti produk" aria-label="Ganti produk slot ${i + 1}">✎</button></div>`;
+        if (editProductSlot === i) return `<article class="pos-product-card pos-product-slot-edit">${head}<select data-product-slotsel="${i}"><option value="">Kosongkan slot</option>${produkAktifJual().map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? "selected" : ""}>${esc(x.nama_produk)}</option>`).join("")}</select></article>`;
+        if (!p) return `<article class="pos-product-card pos-product-slot-empty">${head}<button type="button" class="pos-product-slot-pick" data-product-edit="${i}"><strong>+ Pilih produk</strong><small>Slot kosong</small></button></article>`;
+        return `<article class="pos-product-card pos-product-slot-filled">${head}<button type="button" class="pos-product-slot-add" data-pos-product="${p.id}">${p.foto_path ? `<img src="${esc(fotoKatalogUrl(p.foto_path))}" alt="${esc(p.nama_produk)}" loading="lazy">` : `<span class="pos-product-placeholder">🍽️</span>`}<span class="pos-product-name">${esc(p.nama_produk)}</span><span class="pos-product-meta">${rupiah(hargaStd(p))} · stok ${fmt(stokOf(p.id)?.jumlah)}</span><span class="pos-product-add">+ Tambah</span></button></article>`;
+      }).join("") || `<p class="muted">Produk tidak ditemukan pada slot yang dipilih.</p>`;
+    };
+    $("#posProductGrid").addEventListener("click",e=>{
+      const edit=e.target.closest("[data-product-edit]");
+      if(edit){editProductSlot=editProductSlot===Number(edit.dataset.productEdit)?-1:Number(edit.dataset.productEdit);drawProductCatalog();return;}
+      const card=e.target.closest("[data-pos-product]");if(!card)return;
+      const id=Number(card.dataset.posProduct),ex=lines.find(L=>L.tipe==="produk"&&Number(L.ref)===id);
+      if(ex)ex.qty=String((Number(ex.qty)||0)+1);
+      else{const p=prodById(id);lines.push({id:++uid,tipe:"produk",ref:String(id),qty:1,unit:"pcs",harga:String(hargaStd(p)||0),subs:[],kemasan:"",jumlah_kemasan:1,kemasanManual:false});}
+      drawLines();
+    });
+    $("#posProductGrid").addEventListener("change",e=>{
+      const i=e.target.dataset.productSlotsel;if(i===undefined)return;
+      productSlots[Number(i)]=e.target.value;editProductSlot=-1;saveProductSlots();drawProductCatalog();
+    });
+    $("#posProductSearch").addEventListener("input",e=>{productSearch=e.target.value;drawProductCatalog();});
+    drawProductCatalog();
     $("#v2Slots").addEventListener("click", e => {
       const ed = e.target.closest("[data-edit]"), pk = e.target.closest("[data-pick]");
       if (ed) { editSlot = editSlot === Number(ed.dataset.edit) ? -1 : Number(ed.dataset.edit); drawSlots(); }
