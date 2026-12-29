@@ -766,3 +766,12 @@ tbody tr:hover{background:#fafcf9}
   .pos-page .pos-summary-panel { order: 1; }
   .pos-page .pos-catalog { order: 2; }
 }
+
+
+/* Multi-recipe product links */
+.recipe-multi { min-width: 0; }
+.recipe-multi > .field-label { display: block; margin: 0 0 8px; font-weight: 600; }
+.recipe-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px; border: 1px solid var(--border, #d9e0e5); border-radius: 10px; }
+.recipe-checks .check-row { display: flex; align-items: center; gap: 7px; margin: 0; }
+.recipe-checks input { width: auto; margin: 0; }
+@media (max-width: 420px) { .recipe-checks { grid-template-columns: 1fr; } }

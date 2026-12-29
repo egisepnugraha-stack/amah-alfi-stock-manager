@@ -459,7 +459,7 @@
         return;
       }
       if (!vs.length) { box.innerHTML = `<p class="muted">Resep ini belum terhubung ke produk jadi. Produksi hanya memotong stok bahan.</p>`; return; }
-      box.innerHTML = `<h3>Hasil produksi</h3>${!isPempek() && vs.length > 1 ? `<p class="muted">Resep ini hanya boleh menghasilkan satu produk. Isi salah satu saja.</p>` : ""}
+      box.innerHTML = `<h3>Hasil produksi</h3>
         ${vs.map(v => { const pj = produkOf(v), n = esc(pj?.nama_produk || "Produk"), u = esc(productQtyUnit(pj));
           return `<div class="hasil-row"><b>${n}</b>
             <div class="two-col"><label>Layak jual (${u})<input name="l_${v.id}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
@@ -487,7 +487,6 @@
         rows.push({ ...row, _v: v });
       }
       if (!rows.length) return { error: "Isi hasil produksi minimal satu produk (layak jual atau gagal)." };
-      if (!isPempek() && rows.length > 1) return { error: "Resep ini hanya boleh menghasilkan satu produk." };
       let total = null;
       if (isPempek()) {
         total = num("total");
@@ -1236,7 +1235,8 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     });
   };
   function productEditor(id) {
-    const p = id ? prodById(id) : null, v = p && varian.find(x => Number(x.produk_id) === Number(p.id));
+    const p = id ? prodById(id) : null, productVariants = p ? varian.filter(x => Number(x.produk_id) === Number(p.id)) : [];
+    const v = productVariants.find(x => Number(x.resep_id) === 1) || productVariants[0];
     const isi = v ? varianBahan.filter(x => Number(x.produk_varian_resep_id) === Number(v.id)) : [];
     const box = $("#prodEditor");
     const unitOpts = ["pcs", "porsi", "botol", "ml", "bungkus", "pak", "gram", "kg"].map(u => `<option ${((p?.satuan_jual) || "pcs") === u ? "selected" : ""}>${u}</option>`).join("");
@@ -1244,7 +1244,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       <div class="two-col"><label>Nama produk<input name="nama" required maxlength="80" value="${esc(p?.nama_produk || "")}"></label>
       <label>Satuan jual<select name="satuan">${unitOpts}</select></label></div>
       <div class="two-col"><label>Harga standar (Rp)<input name="harga" type="text" inputmode="numeric" value="${hargaStd(p)}"></label>
-      <label>Resep dasar<select name="resep"><option value="">(tanpa resep / tidak diubah)</option>${resep.map(r => `<option value="${r.id}" ${v && Number(v.resep_id) === Number(r.id) ? "selected" : ""}>${esc(r.nama_produk)}</option>`).join("")}</select></label></div>
+      <div class="recipe-multi"><span class="field-label">Terhubung ke resep produksi</span><div class="recipe-checks">${resep.map(r => `<label class="check-row"><input type="checkbox" name="resep_ids" value="${r.id}" ${productVariants.some(x => Number(x.resep_id) === Number(r.id)) ? "checked" : ""}> ${esc(r.nama_produk)}</label>`).join("")}</div></div></div>
       <div class="two-col"><label>Berat adonan standar (g, opsional)<input name="berat" type="number" min="0" step="any" value="${v?.berat_adonan_standar ?? ""}"></label>
       <div><label class="check-row"><input type="checkbox" name="aktif" ${p?.aktif === false ? "" : "checked"}> Produk aktif</label>
       <label class="check-row"><input type="checkbox" name="subs" ${p?.boleh_substitusi ? "checked" : ""}> Boleh jadi pengganti / digantikan (substitusi)</label></div></div>
@@ -1271,9 +1271,10 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const isian = [...rows.querySelectorAll(".isi-row")].map(r => { const bid = Number(r.querySelector(".isi-bahan").value); return { bahan_id: bid, jumlah_per_produk: Number(r.querySelector(".isi-jml").value), satuan: bahan.find(b => Number(b.id) === bid)?.satuan }; });
       if (isian.some(x => !(x.jumlah_per_produk > 0))) { msg("Jumlah bahan isian harus lebih dari nol.", true); return; }
       if (new Set(isian.map(x => x.bahan_id)).size !== isian.length) { msg("Bahan isian yang sama cukup satu baris.", true); return; }
-      const { data, error } = await db.rpc("simpan_produk_jadi", {
+      const resepIds = [...f.querySelectorAll('input[name="resep_ids"]:checked')].map(x => Number(x.value));
+      const { data, error } = await db.rpc("simpan_produk_jadi_multi_resep", {
         p_id: p ? p.id : null, p_nama: f.elements.nama.value, p_satuan: f.elements.satuan.value, p_aktif: f.elements.aktif.checked, p_harga_standar: harga,
-        p_boleh_substitusi: f.elements.subs.checked, p_resep_id: f.elements.resep.value ? Number(f.elements.resep.value) : null,
+        p_boleh_substitusi: f.elements.subs.checked, p_resep_ids: resepIds,
         p_berat_standar: f.elements.berat.value ? Number(f.elements.berat.value) : null, p_isian: isian
       });
       if (error) { msg("Produk gagal disimpan: " + error.message + (/function|schema cache/i.test(error.message) ? MIGRASI_HINT : ""), true); return; }
@@ -1597,11 +1598,13 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         if (!qty) return;
         if (L.tipe === "paket") {
           const parts = paketKomp.filter(k => Number(k.paket_id) === Number(L.ref));
-          // Gas hanya dihitung untuk Paket Cepat yang berisi minimal 4 pcs produk.
+          // Gas dihitung untuk Paket Cepat minimal 4 pcs; Kapal Selam Jumbo setara 4 pempek kecil.
           const pcsDalamPaket = parts.reduce((n, part) => {
             if (part.produk_id == null) return n;
             const product = prodById(part.produk_id);
-            return n + (product?.satuan_jual === "pcs" ? Math.max(0, Number(part.jumlah) || 0) : 0);
+            const jumlah = Math.max(0, Number(part.jumlah) || 0);
+            if (/kapal\s*selam\s*jumbo/i.test(product?.nama_produk || "")) return n + (4 * jumlah);
+            return n + (product?.satuan_jual === "pcs" ? jumlah : 0);
           }, 0);
           if (pcsDalamPaket >= 4) paketGasQty += qty;
           if (parts.some(k => k.produk_id != null && /cuko/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticCuko, qty);
