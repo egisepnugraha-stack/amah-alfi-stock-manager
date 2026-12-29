@@ -1598,15 +1598,9 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
         if (!qty) return;
         if (L.tipe === "paket") {
           const parts = paketKomp.filter(k => Number(k.paket_id) === Number(L.ref));
-          // Gas dihitung untuk Paket Cepat minimal 4 pcs; Kapal Selam Jumbo setara 4 pempek kecil.
-          const pcsDalamPaket = parts.reduce((n, part) => {
-            if (part.produk_id == null) return n;
-            const product = prodById(part.produk_id);
-            const jumlah = Math.max(0, Number(part.jumlah) || 0);
-            if (/kapal\s*selam\s*jumbo/i.test(product?.nama_produk || "")) return n + (4 * jumlah);
-            return n + (product?.satuan_jual === "pcs" ? jumlah : 0);
-          }, 0);
-          if (pcsDalamPaket >= 4) paketGasQty += qty;
+          // Gas 3 kg berlaku otomatis untuk SEMUA paket, termasuk paket baru,
+          // tanpa melihat komposisi atau jumlah pcs di dalam paket.
+          paketGasQty += qty;
           if (parts.some(k => k.produk_id != null && /cuko/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticCuko, qty);
           if (parts.some(k => k.produk_id != null && /sambal/i.test(prodById(k.produk_id)?.nama_produk || ""))) add(plasticSambal, qty);
           if (parts.some(k => k.bahan_id != null && /timun/i.test(bahan.find(b => Number(b.id) === Number(k.bahan_id))?.nama || ""))) add(plasticTimun, qty);
@@ -1626,7 +1620,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       // Pempek satuan: mulai 4 pcs mendapat dus dan perlengkapan per dus.
       // Mie Kuning dan Timun tetap memakai aturan lama: masing-masing 50 g/dus.
       // Gas 3 kg: 50 g untuk paket pertama, lalu bertambah 20 g per paket berikutnya.
-      // Gas juga berlaku untuk Paket Cepat yang komposisinya minimal 4 pcs.
+      // Gas paket dihitung untuk seluruh paket tanpa pengecualian.
       // Sambal tetap mengikuti aturan lama: 1 pcs/dus.
       // Plastik pendamping dan sendok dihitung per set: 4-7=1, 8-11=2, dst.
       const dusQty = directPempekDusQty(), setQty = directPempekSetQty();

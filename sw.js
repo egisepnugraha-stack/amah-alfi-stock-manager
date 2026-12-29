@@ -1,4 +1,4 @@
-const CACHE = "amah-alfi-shell-v3-05-p42-pempek-model";
+const CACHE = "amah-alfi-shell-v3-05-p43-pempek-model-gas-semua-paket";
 const CORE = ["./", "./index.html", "./style.css", "./config.js", "./app.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/favicon-64.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil((async () => {
