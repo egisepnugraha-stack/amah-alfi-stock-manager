@@ -1475,17 +1475,17 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       <form id="v2Form" class="pos-form">
         <div class="pos-workspace">
           <section class="panel pos-catalog">
-            <div class="pos-section-heading"><div><span class="pos-eyebrow">KATALOG PENJUALAN</span><h2>Pilih menu</h2><p class="muted">Pilih paket atau produk untuk memasukkannya ke keranjang.</p></div><span class="pos-count">12 slot per katalog</span></div>
+            <div class="pos-section-heading"><div><span class="pos-eyebrow">KATALOG PENJUALAN</span><h2>Pilih menu</h2><p class="muted">Pilih paket atau produk untuk memasukkannya ke keranjang.</p></div></div>
             <div class="pos-catalog-tabs" role="tablist" aria-label="Jenis katalog">
-              <button type="button" class="pos-catalog-tab active" data-catalog-tab="paket" role="tab" aria-selected="true">📦 Paket Cepat <span>12 slot</span></button>
-              <button type="button" class="pos-catalog-tab" data-catalog-tab="produk" role="tab" aria-selected="false">🍽️ Produk Satuan <span>12 slot</span></button>
+              <button type="button" class="pos-catalog-tab active" data-catalog-tab="paket" role="tab" aria-selected="true">📦 Paket Cepat <span id="v2SlotCount"></span></button>
+              <button type="button" class="pos-catalog-tab" data-catalog-tab="produk" role="tab" aria-selected="false">🍽️ Produk Satuan <span id="posProductSlotCount"></span></button>
             </div>
             <div class="pos-catalog-panel" data-catalog-panel="paket" role="tabpanel">
-              <div class="pos-catalog-panel-head"><div><strong>Paket Cepat</strong><small class="muted">Ketuk kartu untuk menambahkan. Ikon pensil untuk mengganti paket.</small></div></div>
+              <div class="pos-catalog-panel-head"><div><strong>Paket Cepat</strong><small class="muted">Ketuk kartu untuk menambahkan. Ikon pensil untuk mengganti.</small></div><div class="slot-toolbar"><button type="button" class="small-btn" id="v2DelSlot" aria-expanded="false">− Hapus slot</button><button type="button" class="small-btn" id="v2AddSlot">+ Tambah slot</button></div></div><div id="v2DelPicker" class="slot-del-picker" hidden></div>
               <div id="v2Slots" class="paket-slot-grid"></div>
             </div>
             <div class="pos-catalog-panel" data-catalog-panel="produk" role="tabpanel" hidden>
-              <div class="pos-product-heading"><div><strong>Produk Satuan</strong><small class="muted">Pilih produk atau atur kartu melalui ikon pensil.</small></div><input id="posProductSearch" type="search" placeholder="Cari produk..."></div>
+              <div class="pos-product-heading"><div><strong>Produk Satuan</strong><small class="muted">Pilih produk atau atur kartu melalui ikon pensil.</small></div><input id="posProductSearch" type="search" placeholder="Cari produk..."><div class="slot-toolbar"><button type="button" class="small-btn" id="posDelProductSlot" aria-expanded="false">− Hapus slot</button><button type="button" class="small-btn" id="posAddProductSlot">+ Tambah slot</button></div></div><div id="posDelPicker" class="slot-del-picker" hidden></div>
               <div id="posProductGrid" class="pos-product-grid"></div>
             </div>
           </section>
@@ -1779,18 +1779,19 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       update();
     });
     $("#v2AddPaket").onclick = () => newLine("paket"); $("#v2AddProduk").onclick = () => newLine("produk");
-    // ---- Kartu paket cepat: 12 slot; data 8 slot lama otomatis dipertahankan dan 4 slot baru kosong ----
+    // ---- Kartu paket cepat: jumlah slot bisa ditambah/dihapus; awal 12 slot ----
     const SLOT_KEY = "amah_penjualan_slots_v1", SLOT_N = 12, aktif = () => paket.filter(p => p.aktif);
     let slots; try { slots = JSON.parse(localStorage.getItem(SLOT_KEY) || "null"); } catch (_) { slots = null; }
     if (!Array.isArray(slots)) slots = aktif().slice(0, SLOT_N).map(p => String(p.id));
-    slots = Array.from({ length: SLOT_N }, (_, i) => { const id = slots[i]; return id && aktif().some(p => String(p.id) === String(id)) ? String(id) : ""; });
+    slots = Array.from({ length: slots.length || SLOT_N }, (_, i) => { const id = slots[i]; return id && aktif().some(p => String(p.id) === String(id)) ? String(id) : ""; });
     let editSlot = -1;
     const saveSlots = () => { try { localStorage.setItem(SLOT_KEY, JSON.stringify(slots)); } catch (_) {} };
     const tersedia = id => { const ks = paketKomp.filter(k => Number(k.paket_id) === Number(id)); if (!ks.length) return null; return Math.max(0, Math.min(...ks.map(k => Math.floor((Number(k.bahan_id ? bahan.find(x => Number(x.id) === Number(k.bahan_id))?.jumlah : stokOf(k.produk_id)?.jumlah) || 0) / (Number(k.jumlah) || 1))))); };
     const drawSlots = () => {
+      $("#v2SlotCount").textContent = `${slots.length} slot`;
       $("#v2Slots").innerHTML = slots.map((id, i) => {
         const p = id ? paket.find(x => String(x.id) === String(id)) : null;
-        const head = `<div class="slot-head"><span>Slot ${i + 1}</span><button type="button" class="slot-edit" data-edit="${i}" title="Ganti paket" aria-label="Ganti paket slot ${i + 1}">✎</button></div>`;
+        const head = `<div class="slot-head"><span>Slot ${i + 1}</span><span class="slot-actions"><button type="button" class="slot-edit" data-edit="${i}" title="Ganti paket" aria-label="Ganti paket slot ${i + 1}">✎</button></span></div>`;
         if (editSlot === i) return `<article class="paket-slot">${head}<select data-slotsel="${i}"><option value="">Kosongkan slot</option>${aktif().map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? "selected" : ""}>${esc(x.nama)}</option>`).join("")}</select></article>`;
         if (!p) return `<article class="paket-slot empty">${head}<button type="button" class="slot-pick" data-edit="${i}"><strong>+ Pilih paket</strong><small>Slot kosong</small></button></article>`;
         const t = tersedia(p.id);
@@ -1804,19 +1805,39 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       else { const h = hargaPaketUntuk(p, f.elements.kanal.value); lines.push({ id: ++uid, tipe: "paket", ref: String(id), qty: 1, unit: "ml", harga: h > 0 ? h : "", subs: [], kemasan: salesPrefs.kemasan || "", jumlah_kemasan: 1, kemasanManual: false }); }
       drawLines(); $("#v2Lines").scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
+    // ---- Hapus slot: tombol membuka daftar pilihan slot yang akan dihapus ----
+    const slotPicker = (btnSel, boxSel, getSlots, nameOf, afterDelete) => {
+      const btn = $(btnSel), box = $(boxSel);
+      const close = () => { box.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+      const draw = () => {
+        box.innerHTML = `<strong>Pilih slot yang akan dihapus</strong><div class="slot-del-list">${getSlots().map((id, i) => `<button type="button" data-remove="${i}">Slot ${i + 1}<small>${esc(nameOf(id) || "Kosong")}</small></button>`).join("")}</div><button type="button" class="text-btn" data-remove-cancel>Batal</button>`;
+      };
+      btn.addEventListener("click", () => { if (!box.hidden) return close(); draw(); box.hidden = false; btn.setAttribute("aria-expanded", "true"); });
+      box.addEventListener("click", e => {
+        if (e.target.closest("[data-remove-cancel]")) return close();
+        const item = e.target.closest("[data-remove]"); if (!item) return;
+        const list = getSlots(), i = Number(item.dataset.remove);
+        if (list.length <= 1) { msg("Minimal harus ada 1 slot.", true); return; }
+        if (list[i] && !confirm(`Hapus slot ${i + 1} (${nameOf(list[i])})? Data di katalog tidak ikut terhapus.`)) return;
+        list.splice(i, 1); close(); afterDelete();
+      });
+      return close;
+    };
+    const closePaketPicker = slotPicker("#v2DelSlot", "#v2DelPicker", () => slots, id => paket.find(x => String(x.id) === String(id))?.nama, () => { editSlot = -1; saveSlots(); drawSlots(); });
     // ---- Katalog produk satuan: 12 slot yang dapat diatur pemilik, terpisah dari data master produk ----
     const PRODUCT_SLOT_KEY = "amah_penjualan_produk_slots_v1", PRODUCT_SLOT_N = 12;
     const produkAktifJual = () => produk.filter(x => x.aktif !== false && x.satuan_jual !== "ml");
     let productSlots;
     try { productSlots = JSON.parse(localStorage.getItem(PRODUCT_SLOT_KEY) || "null"); } catch (_) { productSlots = null; }
     if (!Array.isArray(productSlots)) productSlots = produkAktifJual().slice(0, PRODUCT_SLOT_N).map(p => String(p.id));
-    productSlots = Array.from({ length: PRODUCT_SLOT_N }, (_, i) => {
+    productSlots = Array.from({ length: productSlots.length || PRODUCT_SLOT_N }, (_, i) => {
       const id = productSlots[i];
       return id && produkAktifJual().some(p => String(p.id) === String(id)) ? String(id) : "";
     });
     let editProductSlot = -1, productSearch = "";
     const saveProductSlots = () => { try { localStorage.setItem(PRODUCT_SLOT_KEY, JSON.stringify(productSlots)); } catch (_) {} };
     const drawProductCatalog = () => {
+      $("#posProductSlotCount").textContent = `${productSlots.length} slot`;
       const query = productSearch.trim().toLocaleLowerCase();
       const visibleSlots = productSlots.map((id, i) => ({ id, i })).filter(x => {
         if (!query) return true;
@@ -1825,7 +1846,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       });
       $("#posProductGrid").innerHTML = visibleSlots.map(({ id, i }) => {
         const p = id ? produk.find(x => String(x.id) === String(id) && x.aktif !== false && x.satuan_jual !== "ml") : null;
-        const head = `<div class="pos-product-slot-head"><span>Slot ${i + 1}</span><button type="button" class="slot-edit" data-product-edit="${i}" title="Ganti produk" aria-label="Ganti produk slot ${i + 1}">✎</button></div>`;
+        const head = `<div class="pos-product-slot-head"><span>Slot ${i + 1}</span><span class="slot-actions"><button type="button" class="slot-edit" data-product-edit="${i}" title="Ganti produk" aria-label="Ganti produk slot ${i + 1}">✎</button></span></div>`;
         if (editProductSlot === i) return `<article class="pos-product-card pos-product-slot-edit">${head}<select data-product-slotsel="${i}"><option value="">Kosongkan slot</option>${produkAktifJual().map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? "selected" : ""}>${esc(x.nama_produk)}</option>`).join("")}</select></article>`;
         if (!p) return `<article class="pos-product-card pos-product-slot-empty">${head}<button type="button" class="pos-product-slot-pick" data-product-edit="${i}"><strong>+ Pilih produk</strong><small>Slot kosong</small></button></article>`;
         return `<article class="pos-product-card pos-product-slot-filled">${head}<button type="button" class="pos-product-slot-add" data-pos-product="${p.id}">${p.foto_path ? `<img src="${esc(fotoKatalogUrl(p.foto_path))}" alt="${esc(p.nama_produk)}" loading="lazy">` : `<span class="pos-product-placeholder">🍽️</span>`}<span class="pos-product-name">${esc(p.nama_produk)}</span><span class="pos-product-meta">${rupiah(hargaStd(p))} · stok ${fmt(stokOf(p.id)?.jumlah)}</span><span class="pos-product-add">+ Tambah</span></button></article>`;
@@ -1844,14 +1865,17 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const i=e.target.dataset.productSlotsel;if(i===undefined)return;
       productSlots[Number(i)]=e.target.value;editProductSlot=-1;saveProductSlots();drawProductCatalog();
     });
+    const closeProductPicker = slotPicker("#posDelProductSlot", "#posDelPicker", () => productSlots, id => produk.find(x => String(x.id) === String(id))?.nama_produk, () => { editProductSlot = -1; saveProductSlots(); drawProductCatalog(); });
+    $("#posAddProductSlot").addEventListener("click",()=>{closeProductPicker();productSlots.push("");productSearch="";$("#posProductSearch").value="";editProductSlot=-1;saveProductSlots();drawProductCatalog();});
     $("#posProductSearch").addEventListener("input",e=>{productSearch=e.target.value;drawProductCatalog();});
     drawProductCatalog();
     $("#v2Slots").addEventListener("click", e => {
       const ed = e.target.closest("[data-edit]"), pk = e.target.closest("[data-pick]");
-      if (ed) { editSlot = editSlot === Number(ed.dataset.edit) ? -1 : Number(ed.dataset.edit); drawSlots(); }
+      if (ed)  { editSlot = editSlot === Number(ed.dataset.edit) ? -1 : Number(ed.dataset.edit); drawSlots(); }
       else if (pk) addPaketLine(pk.dataset.pick);
     });
     $("#v2Slots").addEventListener("change", e => { const i = e.target.dataset.slotsel; if (i === undefined) return; slots[Number(i)] = e.target.value; editSlot = -1; saveSlots(); drawSlots(); });
+    $("#v2AddSlot").addEventListener("click", () => { closePaketPicker(); slots.push(""); editSlot = -1; saveSlots(); drawSlots(); });
     drawSlots();
     f.elements.komisi_persen.value = "0";
     bindMoneyInput(f.elements.diskon);

@@ -793,3 +793,22 @@ tbody tr:hover{background:#fafcf9}
 @media (max-width:950px) {
   .pos-page .pos-summary-panel .pos-save-actions { position:sticky; bottom:0; z-index:5; padding:10px 0; background:#fff; }
 }
+
+/* Paket cepat 5 kartu per baris + tombol tambah/hapus slot */
+.pos-page .paket-slot-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.pos-page .paket-slot { padding:7px; }
+.pos-page .paket-slot .pos-card-photo { width:100%; height:72px; object-fit:cover; }
+.pos-page .paket-slot select { min-width:0; font-size:10px; }
+.pos-page .slot-head, .pos-page .pos-product-slot-head { gap:2px; white-space:nowrap; }
+.pos-page .slot-actions { display:flex; gap:3px; }
+.pos-page .slot-actions .slot-edit { flex:0 0 22px; width:22px; height:22px; padding:0; font-size:12px; cursor:pointer; }
+.pos-page .pos-catalog-panel-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+@media (max-width:620px) { .pos-page .paket-slot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } }
+.pos-page .slot-toolbar { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.pos-page .slot-toolbar .small-btn { white-space:nowrap; }
+.pos-page .slot-del-picker { margin:0 0 12px; padding:11px; border:1px solid var(--pos-line); border-radius:12px; background:#fbfdfb; font-size:12px; }
+.pos-page .slot-del-picker[hidden] { display:none; }
+.pos-page .slot-del-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:7px; margin:9px 0; max-height:230px; overflow-y:auto; }
+.pos-page .slot-del-list button { text-align:left; padding:8px; border:1px solid var(--pos-line); border-radius:9px; background:#fff; font:700 11px inherit; cursor:pointer; color:#193c2c; }
+.pos-page .slot-del-list button:hover { border-color:#a12b1f; background:#fdeceb; }
+.pos-page .slot-del-list small { display:block; margin-top:3px; font-weight:400; color:#728077; overflow-wrap:anywhere; }
