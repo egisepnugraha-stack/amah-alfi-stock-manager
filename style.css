@@ -775,3 +775,21 @@ tbody tr:hover{background:#fafcf9}
 .recipe-checks .check-row { display: flex; align-items: center; gap: 7px; margin: 0; }
 .recipe-checks input { width: auto; margin: 0; }
 @media (max-width: 420px) { .recipe-checks { grid-template-columns: 1fr; } }
+
+/* Laba bersih per kanal pada Dashboard, mengikuti periode grafik penjualan. */
+.platform-profit-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.platform-profit-card{min-width:0;padding:13px 15px;border:1px solid #e0e6ee;border-radius:13px;background:#fff;box-shadow:0 3px 10px rgba(25,42,65,.06)}
+.platform-profit-card>span{display:block;color:#526176;font-size:12px;font-weight:750;margin-bottom:7px}
+.platform-profit-card>strong{display:block;color:#172b4d;font-size:clamp(16px,1.8vw,22px);line-height:1.25;overflow-wrap:anywhere}
+.platform-profit-card>small{display:block;color:#718096;font-size:10px;margin-top:6px}
+.platform-profit-0{border-top:3px solid #267ed5}.platform-profit-1{border-top:3px solid #51a85e}.platform-profit-2{border-top:3px solid #28add9}.platform-profit-3{border-top:3px solid #7653ca}
+@media(max-width:800px){.platform-profit-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.platform-profit-card{padding:11px}}
+
+/* Menu penjualan: kanal + catatan sejajar, voucher di atas ringkasan, tombol simpan menempel di bawah */
+.pos-page .pos-voucher { display:grid; gap:6px; margin:12px 0 16px; font-size:11px; }
+.pos-page .pos-voucher input { width:100%; min-height:44px; }
+.pos-page .pos-transaction-meta .pos-order-meta { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.pos-page .pos-order-meta select, .pos-page .pos-order-meta input { width:100%; min-width:0; }
+@media (max-width:950px) {
+  .pos-page .pos-summary-panel .pos-save-actions { position:sticky; bottom:0; z-index:5; padding:10px 0; background:#fff; }
+}

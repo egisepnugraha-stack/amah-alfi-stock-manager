@@ -295,7 +295,7 @@
       return `<section class="panel chart-panel"><div class="panel-head"><div><h2>${title}</h2><p class="muted">${desc}</p></div>${link?`<button class="small-btn" data-go="${link}">Lihat stok</button>`:''}</div><div class="stock-wheel-layout"><div class="stock-wheel" style="background:conic-gradient(from -90deg,${stops.join(',')})" role="img" aria-label="${title}: ${counts.map(x=>x.n+' '+x.v).join(', ')}"><div class="wheel-center"><b>${counts.reduce((n,x)=>n+x.v,0)}</b><small>total</small></div></div><div class="wheel-legend">${counts.map((x,i)=>`<div><i style="background:${colors[i]}"></i><span>${x.n}</span><b>${x.v}</b><small>${Math.round(x.v/total*100)}%</small></div>`).join('')}</div></div></section>`;
     };
     const attention=bahan.filter(b=>status(b)[0]!=='Aman').slice(0,8);
-    $('#dashboardPage').innerHTML=`${isOwner() ? `<section class="panel cash-dashboard-panel"><div><span class="cash-dashboard-label">Dana tersedia aktual</span><strong>${cashSummaryLoadError || !cashSummary ? '—' : rupiah(cashSummary.saldo)}</strong><small>${cashSummaryLoadError || !cashSummary ? 'Data kas gagal dimuat. Periksa koneksi dan izin database.' : `Omzet masuk ${rupiah(cashSummary.masuk)} · Belanja bahan ${rupiah(cashSummary.belanja)} · Pengeluaran ${rupiah(cashSummary.pengeluaran)} · Penarikan ${rupiah(cashSummary.penarikan)}`}</small></div><button class="small-btn" type="button" data-go="laporan">Lihat rincian kas</button></section>` : ''}<div class="dashboard-slot-grid">${renderCards()}</div><div class="dashboard-grid dashboard-charts">${wheel('Kondisi stok','Bahan yang perlu diperhatikan',[{n:'Stok habis',v:bahanHabis},{n:'Stok menipis',v:bahanLow},{n:'Stok aman',v:bahanSafe}],'stok')}${wheel('Stok produk jadi','Indikator berdasarkan stok produk jadi',[{n:'Stok habis',v:prodHabis},{n:'Stok menipis',v:prodLow},{n:'Stok aman',v:prodSafe}],'produkjadi')}</div><section class="panel chart-panel income-panel"><div class="panel-head"><div><h2>Hasil Penjualan</h2><p class="muted">Harian · 7 hari terakhir · penjualan bersih</p></div><span id="incomeTotal" class="chart-total">Memuat...</span></div><div class="income-controls" role="group" aria-label="Periode diagram hasil penjualan"><button type="button" class="income-period active" data-income-mode="day">Harian</button><button type="button" class="income-period" data-income-mode="week">Mingguan</button><button type="button" class="income-period" data-income-mode="month">Bulanan</button></div><div id="incomeSummary" class="income-summary"></div><div id="incomeChart" class="chart-loading">Memuat data penjualan...</div><p class="income-footnote">Nilai dihitung dari penjualan bersih (setelah diskon), menggabungkan transaksi lama dan V2. Arahkan kursor ke balok untuk melihat nilai lengkap.</p></section><div class="panel"><div class="panel-head"><h2>Perhatian stok</h2><button class="small-btn" data-go="stok">Lihat semua</button></div>${attention.map(b=>`<div class="list-row"><div><b>${esc(b.nama)}</b><small>${displayStock(b.jumlah,b.satuan)}</small></div><span class="tag ${status(b)[1]}">${status(b)[0]}</span></div>`).join('')||'<p class="muted">Belum ada peringatan stok.</p>'}</div>`;
+    $('#dashboardPage').innerHTML=`${isOwner() ? `<section class="panel cash-dashboard-panel"><div><span class="cash-dashboard-label">Dana tersedia aktual</span><strong>${cashSummaryLoadError || !cashSummary ? '—' : rupiah(cashSummary.saldo)}</strong><small>${cashSummaryLoadError || !cashSummary ? 'Data kas gagal dimuat. Periksa koneksi dan izin database.' : `Omzet masuk ${rupiah(cashSummary.masuk)} · Belanja bahan ${rupiah(cashSummary.belanja)} · Pengeluaran ${rupiah(cashSummary.pengeluaran)} · Penarikan ${rupiah(cashSummary.penarikan)}`}</small></div><button class="small-btn" type="button" data-go="laporan">Lihat rincian kas</button></section>` : ''}<div class="dashboard-slot-grid">${renderCards()}</div><div class="dashboard-grid dashboard-charts">${wheel('Kondisi stok','Bahan yang perlu diperhatikan',[{n:'Stok habis',v:bahanHabis},{n:'Stok menipis',v:bahanLow},{n:'Stok aman',v:bahanSafe}],'stok')}${wheel('Stok produk jadi','Indikator berdasarkan stok produk jadi',[{n:'Stok habis',v:prodHabis},{n:'Stok menipis',v:prodLow},{n:'Stok aman',v:prodSafe}],'produkjadi')}</div><section class="panel chart-panel income-panel"><div class="panel-head"><div><h2>Hasil Penjualan</h2><p class="muted">Harian · 7 hari terakhir · penjualan bersih</p></div><span id="incomeTotal" class="chart-total">Memuat...</span></div><div class="income-controls" role="group" aria-label="Periode diagram hasil penjualan"><button type="button" class="income-period active" data-income-mode="day">Harian</button><button type="button" class="income-period" data-income-mode="week">Mingguan</button><button type="button" class="income-period" data-income-mode="month">Bulanan</button></div><div id="incomeSummary" class="income-summary"></div><div id="platformProfitGrid" class="platform-profit-grid" aria-label="Laba bersih per platform"></div><div id="incomeChart" class="chart-loading">Memuat data penjualan...</div><p class="income-footnote">Nilai dihitung dari penjualan bersih (setelah diskon), menggabungkan transaksi lama dan V2. Arahkan kursor ke balok untuk melihat nilai lengkap.</p></section><div class="panel"><div class="panel-head"><h2>Perhatian stok</h2><button class="small-btn" data-go="stok">Lihat semua</button></div>${attention.map(b=>`<div class="list-row"><div><b>${esc(b.nama)}</b><small>${displayStock(b.jumlah,b.satuan)}</small></div><span class="tag ${status(b)[1]}">${status(b)[0]}</span></div>`).join('')||'<p class="muted">Belum ada peringatan stok.</p>'}</div>`;
     $('#dashboardPage').querySelectorAll('[data-go]').forEach(btn=>btn.onclick=()=>showPage(btn.dataset.go));
     $('#dashboardPage').querySelectorAll('[data-slot]').forEach(btn=>btn.onclick=()=>{const i=Number(btn.dataset.slot);const options=cards.map((c,j)=>`${j+1}. ${c[1]}`).join('\n');const answer=prompt(`Pilih kartu untuk Slot ${i+1}:\n${options}\n\nMasukkan nomor 1-${cards.length}`,String(cards.findIndex(c=>c[0]===selected[i])+1));if(answer===null)return;const n=Number(answer)-1;if(!Number.isInteger(n)||n<0||n>=cards.length){msg('Pilihan kartu tidak valid.',true);return;}selected[i]=cards[n][0];localStorage.setItem('amah_dashboard_slots_v1',JSON.stringify(selected));renderDashboard();});
     if (!isOwner()) $("#dashboardPage .income-panel")?.remove();
@@ -333,8 +333,8 @@
         rangeStart = buckets[0].start; rangeEnd = buckets[buckets.length - 1].end;
       }
       const [oldRows, newRows] = await Promise.all([
-        tryRows(db.from("penjualan").select("total_penjualan,dibuat_pada").gte("dibuat_pada", rangeStart.toISOString()).lt("dibuat_pada", rangeEnd.toISOString())),
-        tryRows(db.from("penjualan_v2").select("total_penjualan,dibuat_pada").gte("dibuat_pada", rangeStart.toISOString()).lt("dibuat_pada", rangeEnd.toISOString()))
+        tryRows(db.from("penjualan").select("total_penjualan,laba_bersih,kanal,dibuat_pada").gte("dibuat_pada", rangeStart.toISOString()).lt("dibuat_pada", rangeEnd.toISOString())),
+        tryRows(db.from("penjualan_v2").select("total_penjualan,laba_bersih,kanal,dibuat_pada").gte("dibuat_pada", rangeStart.toISOString()).lt("dibuat_pada", rangeEnd.toISOString()))
       ]);
       const errors = [oldRows, newRows].filter(r => r.error).map(r => r.error.message);
       if (errors.length) {
@@ -344,6 +344,9 @@
         return;
       }
       const rows = [...(oldRows.data || []), ...(newRows.data || [])];
+      const platformKeys = ["gofood", "grabfood", "shopeefood", "tiktokshop"];
+      const platformNames = { gofood: "GoFood", grabfood: "GrabFood", shopeefood: "ShopeeFood", tiktokshop: "TikTok Shop" };
+      const platformProfit = Object.fromEntries(platformKeys.map(k => [k, { profit: 0, count: 0 }]));
       rows.forEach(row => {
         const dt = new Date(row.dibuat_pada);
         let key;
@@ -354,7 +357,17 @@
         } else key = keyDate(dt);
         const bucket = buckets.find(b => b.key === key);
         if (bucket) bucket.amount += Number(row.total_penjualan || 0);
+        const channel = String(row.kanal || "").toLowerCase();
+        if (platformProfit[channel]) {
+          platformProfit[channel].profit += Number(row.laba_bersih || 0);
+          platformProfit[channel].count += 1;
+        }
       });
+      const platformGrid = $("#platformProfitGrid");
+      if (platformGrid) platformGrid.innerHTML = platformKeys.map((key, i) => {
+        const item = platformProfit[key];
+        return `<article class="platform-profit-card platform-profit-${i}"><span>${platformNames[key]}</span><strong>${rupiah(item.profit)}</strong><small>Laba bersih · ${item.count} transaksi</small></article>`;
+      }).join("");
       const total = buckets.reduce((n, b) => n + b.amount, 0);
       const average = buckets.length ? total / buckets.length : 0;
       const best = buckets.reduce((a, b) => b.amount > a.amount ? b : a, buckets[0]);
@@ -1484,9 +1497,10 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
                 <label>Catatan (opsional)<input name="catatan" maxlength="500" placeholder="Tambahkan catatan pesanan..."></label>
               </div>
             </div>
+            <label class="pos-voucher">Diskon/voucher resto (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label>
             <div class="pos-section-heading pos-checkout-heading"><div><span class="pos-eyebrow">RINGKASAN TRANSAKSI</span><h2>Ringkasan sementara</h2><p class="muted">Periksa total dan estimasi sebelum menyimpan.</p></div><span class="pos-cart-icon" aria-hidden="true">🧾</span></div>
             <div class="preview pos-preview" id="v2Preview"></div>
-            <div class="editor-actions pos-save-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button><span class="muted">Nilai final dihitung database. Stok dan pemakaian otomatis dipotong setelah transaksi berhasil.</span></div>
+            <div class="editor-actions pos-save-actions"><button class="primary" id="v2Save" type="submit">Simpan penjualan</button></div>
           </section>
         </div>
         <section class="panel pos-order-items">
@@ -1502,7 +1516,6 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
             <div class="pos-discount-grid">
               <label>Order Amount (Rp)<input name="order_amount" type="text" inputmode="numeric" placeholder="Contoh: 60.500"><small class="muted">Boleh kosong. Isi hanya kalau angka ShopeeFood berbeda.</small></label>
               <label style="display:none">Potongan Flash Sale (Rp)<input name="flash_sale" type="text" inputmode="numeric" value="0"><small class="muted">Isi bagian yang ditanggung resto.</small></label>
-              <label>Diskon/voucher resto (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label>
               <label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label>
             </div>
           </div>
