@@ -1498,8 +1498,11 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
               <label>Kantong plastik luar<select id="v2OuterBag"><option value="auto">Otomatis</option><option value="">Tidak digunakan</option>${kantongList.map(b => `<option value="${b.id}">${esc(b.nama)}</option>`).join("")}</select><small class="muted">Ukuran dipilih otomatis dari jumlah dus, bisa diganti manual.</small></label>
               <div id="v2AutoPackagingInfo" class="pos-auto-info muted">Plastik cuko, timun, dan sambal dihitung otomatis dari isi paket.</div>
             </div>
+            <details class="pos-flash-settings"><summary>Harga Flash Sale ShopeeFood (atur sekali)</summary><div id="v2FlashPrices"></div></details>
             <div class="pos-discount-grid">
-              <label>Diskon total (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label>
+              <label>Order Amount (Rp)<input name="order_amount" type="text" inputmode="numeric" placeholder="Contoh: 60.500"><small class="muted">Boleh kosong. Isi hanya kalau angka ShopeeFood berbeda.</small></label>
+              <label style="display:none">Potongan Flash Sale (Rp)<input name="flash_sale" type="text" inputmode="numeric" value="0"><small class="muted">Isi bagian yang ditanggung resto.</small></label>
+              <label>Diskon/voucher resto (Rp)<input name="diskon" type="text" inputmode="numeric" value="0"></label>
               <label>Komisi platform (%)<input name="komisi_persen" type="number" min="0" max="99.99" step="0.01" value="0" readonly><small class="muted">Mengikuti pengaturan komisi global.</small></label>
             </div>
           </div>
@@ -1669,7 +1672,7 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       const demand = {};
       lines.forEach(L => komponen(L).forEach(k => { demand[k.produk_id] = (demand[k.produk_id] || 0) + k.jumlah; }));
       Object.entries(demand).forEach(([id, total]) => {
-        let shortage = Math.max(0, total - Number(stokOf(id)?.jumlah || 0));
+        let shortage = 0; // Stok kurang tidak otomatis memaksa substitusi; stok boleh minus.
         if (shortage <= 1e-9) return;
         for (const L of lines) {
           if (L.tipe !== "paket") continue;
@@ -1708,6 +1711,20 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     const toPayload = () => lines.map(L => {
       const o = { tipe: L.tipe, jumlah: qtyBase(L), harga_satuan: lineHargaValue(L), kemasan_bahan_id: L.tipe === "paket" && (L.kemasan) ? Number(L.kemasan) : null, jumlah_kemasan: Number(L.jumlah_kemasan || 1), substitusi: L.subs.filter(s => s.from && s.to && Number(s.qty) > 0).map(s => ({ produk_id: Number(s.from), pengganti_id: Number(s.to), jumlah: Number(s.qty) })) };
       if (L.tipe === "paket") o.paket_id = Number(L.ref); else o.produk_id = Number(L.ref); return o; });
+    const orderAmount = () => f.elements.kanal.value === "langsung" || !f.elements.order_amount.value.trim() ? null : moneyValue(f.elements.order_amount.value);
+    const syncFlashSale = (subtotal, oa) => {
+      const el = f.elements.flash_sale;
+      f.elements.order_amount.disabled = f.elements.kanal.value === "langsung";
+      el.readOnly = oa !== null;
+      if (oa !== null) { el.value = Math.max(0, Math.round(subtotal - oa)).toLocaleString("id-ID"); el.dataset.auto = "1"; }
+      else {
+        const potongan = f.elements.kanal.value !== "shopeefood" ? 0 : lines.reduce((n, L) => {
+          const fs = L.tipe === "paket" ? moneyValue(salesPrefs.flashPaket?.[String(L.ref)] || "") : 0;
+          return n + (fs > 0 ? Math.max(0, lineHargaValue(L) - fs) * qtyBase(L) : 0);
+        }, 0);
+        el.value = Math.round(potongan).toLocaleString("id-ID"); el.readOnly = true;
+      }
+    };
     const update = () => {
       const m = needs(), short = Object.entries(m).filter(([id, n]) => n > Number(stokOf(id)?.jumlah || 0) + 1e-9);
       const kmNeed = {};
@@ -1720,23 +1737,24 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       $("#v2AutoPackagingInfo").innerHTML = autoKmInfo.length ? `Otomatis terpakai: ${autoKmInfo.join(" · ")}` : "Perlengkapan pempek satuan: dus dan isi per dus; plastik dan sendok per set 4 pcs.";
       const bn = bahanNeeds(), shortBh = Object.entries(bn).filter(([id, n]) => n > Number(bahan.find(x => Number(x.id) === Number(id))?.jumlah || 0) + 1e-9);
       const notices = [];
-      if (shortBh.length) notices.push(shortBh.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return `Stok bahan ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0, b?.satuan || "")}, dibutuhkan ${displayStock(n, b?.satuan || "")}.`; }).join("<br>"));
-      if (short.length) notices.push(`${short.map(([id, n]) => `Stok ${esc(prodById(id)?.nama_produk)} kurang: tersedia ${fmt(stokOf(id)?.jumlah)}, dibutuhkan ${fmt(n)} ${esc(prodById(id)?.satuan_jual || "")}.`).join("<br>")}<br>Pilih produk pengganti atau kurangi jumlah.`);
-      if (shortKm.length) notices.push(`${shortKm.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); const kategori = b?.kategori_stok || (b?.is_kemasan ? "kemasan" : "bahan_baku"); const label = kategori === "kemasan" ? "Stok kemasan" : kategori === "perlengkapan_penjualan" ? "Stok perlengkapan" : "Stok bahan"; return `${label} ${esc(b?.nama || "?")} kurang: tersedia ${displayStock(b?.jumlah || 0,b?.satuan || "")}, dibutuhkan ${displayStock(n, b?.satuan || "")}.`; }).join("<br>")}`);
+      if (shortBh.length) notices.push(shortBh.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return `Stok bahan ${esc(b?.nama || "?")} akan menjadi minus: tersedia ${displayStock(b?.jumlah || 0, b?.satuan || "")}, pemakaian ${displayStock(n, b?.satuan || "")}.`; }).join("<br>"));
+      if (short.length) notices.push(`${short.map(([id, n]) => `Stok ${esc(prodById(id)?.nama_produk)} akan menjadi minus: tersedia ${fmt(stokOf(id)?.jumlah)}, terjual ${fmt(n)} ${esc(prodById(id)?.satuan_jual || "")}.`).join("<br>")}<br>Penjualan tetap dapat disimpan; stok akan tercatat negatif sampai ada produksi atau stok masuk.`);
+      if (shortKm.length) notices.push(`${shortKm.map(([id, n]) => { const b = bahan.find(x => Number(x.id) === Number(id)); const kategori = b?.kategori_stok || (b?.is_kemasan ? "kemasan" : "bahan_baku"); const label = kategori === "kemasan" ? "Stok kemasan" : kategori === "perlengkapan_penjualan" ? "Stok perlengkapan" : "Stok bahan"; return `${label} ${esc(b?.nama || "?")} akan menjadi minus: tersedia ${displayStock(b?.jumlah || 0,b?.satuan || "")}, pemakaian ${displayStock(n, b?.satuan || "")}.`; }).join("<br>")}`);
       const bukanKemasan = Object.keys(autoKm).map(id => bahan.find(x => Number(x.id) === Number(id))).filter(b => b && !b.is_kemasan);
       if (bukanKemasan.length) notices.push(`Pindahkan ${bukanKemasan.map(b => esc(b.nama)).join(", ")} ke kategori Perlengkapan penjualan di menu Stok Bahan agar penjualan bisa disimpan.`);
       const totalDus = lines.reduce((n, L) => n + (L.tipe === "paket" && L.ref ? (Number(L.qty) || 0) * Math.max(1, Number(L.jumlah_kemasan) || 1) : 0), 0) + directPempekDusQty();
       if (totalDus > 6 && outerBagMode === "auto") notices.push("Lebih dari 6 dus: pilih ukuran kantong plastik luar secara manual.");
       $("#v2Short").innerHTML = notices.length ? `<div class="notice error">${notices.join("<br>")}</div>` : "";
       const subtotal = lines.reduce((n, L) => n + qtyBase(L) * lineHargaValue(L), 0);
+      const oa = orderAmount(); syncFlashSale(subtotal, oa);
       const hppP = Object.entries(m).reduce((n, [id, q]) => n + Math.max(q, 0) * Number(stokOf(id)?.hpp_rata_rata || 0), 0);
       const hppKPrimary = lines.reduce((n, L) => { if (L.tipe !== "paket") return n; const kid = Number(L.kemasan || 0); const b = bahan.find(x => Number(x.id) === kid); return n + (b && !b.tanpa_hpp ? (Number(L.jumlah_kemasan || 1) * (Number(L.qty) || 0) * Number(b.harga_rata_rata)) : 0); }, 0);
       const hppKAuto = Object.entries(autoKm).reduce((n, [id, qty]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return n + (b && !b.tanpa_hpp ? Number(qty) * Number(b.harga_rata_rata || 0) : 0); }, 0);
       const hppK = hppKPrimary + hppKAuto;
       const hppB = Object.entries(bn).reduce((n, [id, q]) => { const b = bahan.find(x => Number(x.id) === Number(id)); return n + (b && !b.tanpa_hpp ? q * Number(b.harga_rata_rata) : 0); }, 0);
-      const dsk = moneyValue(f.elements.diskon.value), pct = f.elements.kanal.value === "langsung" ? 0 : Number(f.elements.komisi_persen.value || 0), total = subtotal - dsk, kms = Math.round(total * pct) / 100, laba = total - hppP - hppK - hppB - kms;
+      const flash = moneyValue(f.elements.flash_sale.value), voucher = moneyValue(f.elements.diskon.value), dsk = flash + voucher, pct = f.elements.kanal.value === "langsung" ? 0 : Number(f.elements.komisi_persen.value || 0), total = subtotal - dsk, kms = Math.round(total * pct) / 100, laba = total - hppP - hppK - hppB - kms;
       const autoCuko = cukoAutoQty();
-      $("#v2Preview").innerHTML = `<h3>Perhitungan transaksi</h3><div class="list-row"><span>Subtotal</span><b>${rupiah(subtotal)}</b></div><div class="list-row"><span>Diskon</span><b>${rupiah(dsk)}</b></div><div class="list-row"><span>Total penjualan</span><b>${rupiah(total)}</b></div>
+      $("#v2Preview").innerHTML = `<h3>Perhitungan transaksi</h3><div class="list-row"><span>Subtotal</span><b>${rupiah(subtotal)}</b></div><div class="list-row"><span>Potongan Flash Sale</span><b>${rupiah(flash)}</b></div><div class="list-row"><span>Diskon/voucher resto</span><b>${rupiah(voucher)}</b></div><div class="list-row"><span>Total penjualan</span><b>${rupiah(total)}</b></div>
         ${autoCuko > 0 ? `<div class="list-row"><span>Cuko otomatis untuk pempek tambahan</span><b>${fmt(autoCuko)} ml</b></div>` : ""}
         <div class="list-row"><span>Estimasi HPP produk (termasuk Cuko)</span><b>${rupiah(hppP)}</b></div><div class="list-row"><span>Estimasi biaya seluruh kemasan (dus, plastik, kantong)</span><b>${rupiah(hppK)}</b></div>${hppB > 0 || Object.keys(bn).length ? `<div class="list-row"><span>Estimasi biaya bahan komponen</span><b>${rupiah(hppB)}</b></div>` : ""}<div class="list-row"><span>Komisi platform (${fmt(pct)}%)</span><b>${rupiah(kms)}</b></div>
         <div class="list-row"><span>Estimasi laba bersih</span><b class="${laba < 0 ? "red-text" : ""}">${rupiah(laba)}</b></div><small class="muted">Nilai final dihitung database.</small>`;
@@ -1824,6 +1842,15 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
     drawSlots();
     f.elements.komisi_persen.value = "0";
     bindMoneyInput(f.elements.diskon);
+    bindMoneyInput(f.elements.flash_sale);
+    bindMoneyInput(f.elements.order_amount);
+    $("#v2FlashPrices").innerHTML = paket.filter(p => p.aktif).map(p => `<label>${esc(p.nama)}<input data-flash="${p.id}" type="text" inputmode="numeric" value="${esc(salesPrefs.flashPaket?.[String(p.id)] || "")}" placeholder="Kosong = tidak Flash Sale"></label>`).join("");
+    $("#v2FlashPrices").addEventListener("input", e => {
+      const id = e.target.dataset.flash; if (!id) return;
+      salesPrefs.flashPaket ||= {}; salesPrefs.flashPaket[id] = e.target.value.trim(); saveSalesPrefs(); update();
+    });
+    f.elements.order_amount.addEventListener("input", update);
+    f.elements.flash_sale.addEventListener("input", update);
     f.elements.diskon.addEventListener("input", update);
     const syncChannelPrices = () => {
       const kanal = f.elements.kanal.value;
@@ -1881,16 +1908,18 @@ Stok akan berkurang dan transaksi tercatat di riwayat.`)) return;
       if (lines.some(L => L.tipe === "paket" && !L.kemasan)) { msg("Pilih Dus Kotak, Twin Bowl, atau Paper Bowl untuk setiap paket.", true); return; }
       const payload = toPayload();
       if (payload.some(o => !dec(o.jumlah, 3) || !dec(o.harga_satuan, 2) || (o.tipe === "paket" && !Number.isInteger(o.jumlah)))) { msg("Jumlah maksimal 3 desimal (paket bilangan bulat), harga maksimal 2 desimal. Harga per botol Cuko harus kelipatan Rp10.", true); return; }
-      const m = needs(); const bad = Object.entries(m).find(([id, n]) => n > Number(stokOf(id)?.jumlah || 0) + 1e-9);
-      if (bad) { msg("Masih ada stok yang kurang. Selesaikan dengan mengurangi jumlah atau substitusi manual.", true); return; }
-      const dsk = moneyValue(f.elements.diskon.value), pct = f.elements.kanal.value === "langsung" ? 0 : Number(f.elements.komisi_persen.value || 0), subtotal = payload.reduce((n, o) => n + o.jumlah * o.harga_satuan, 0), totalAfterDiscount = subtotal - dsk, kms = Math.round(totalAfterDiscount * pct) / 100;
-      if (!Number.isInteger(dsk) || dsk < 0 || dsk > subtotal || !Number.isFinite(pct) || pct < 0 || pct > 100) { msg("Diskon harus Rupiah yang valid dan tidak melebihi subtotal; komisi harus 0–100%.", true); return; }
+      // Kekurangan stok tidak memblokir penjualan. Database tetap mencatat seluruh pemakaian dan HPP.
+      update();
+      const flash = moneyValue(f.elements.flash_sale.value), voucher = moneyValue(f.elements.diskon.value), dsk = flash + voucher, pct = f.elements.kanal.value === "langsung" ? 0 : Number(f.elements.komisi_persen.value || 0), subtotal = payload.reduce((n, o) => n + o.jumlah * o.harga_satuan, 0), totalAfterDiscount = subtotal - dsk, kms = Math.round(totalAfterDiscount * pct) / 100;
+      const oa = orderAmount();
+      if (oa !== null && !(oa > 0 && oa <= subtotal)) { msg("Order Amount harus lebih dari 0 dan tidak melebihi subtotal.", true); return; }
+      if (![flash, voucher].every(n => Number.isInteger(n) && n >= 0) || dsk > subtotal || !Number.isFinite(pct) || pct < 0 || pct > 100) { msg("Diskon harus Rupiah yang valid dan tidak melebihi subtotal; komisi harus 0–100%.", true); return; }
       if (lines.some(L => L.tipe === "paket" && L.kemasan && (!Number.isInteger(Number(L.jumlah_kemasan || 1)) || Number(L.jumlah_kemasan || 1) < 1))) { msg("Jumlah kemasan per paket harus bilangan bulat minimal 1.", true); return; }
       const nSub = payload.reduce((n, o) => n + o.substitusi.length, 0);
       const kemasanOtomatis = Object.entries(autoPackagingNeeds()).map(([id, jumlah]) => ({ bahan_id: Number(id), jumlah: Number(jumlah) }));
       if (!confirm(`Simpan penjualan (${payload.length} baris${nSub ? `, ${nSub} substitusi` : ""})? Komisi ${fmt(pct)}% = ${rupiah(kms)}. Stok produk, perlengkapan dus, plastik, sendok, dan kantong luar akan dipotong otomatis.`)) return;
       v2Busy = true; const btn = $("#v2Save"); btn.disabled = true; btn.textContent = "Menyimpan...";
-      const { data, error } = await db.rpc("catat_penjualan_v2_otomatis_cuko", { p_kanal: f.elements.kanal.value, p_baris: payload, p_kemasan: kemasanOtomatis, p_diskon: dsk, p_komisi: kms, p_catatan: f.elements.catatan.value.trim() || null });
+      const { data, error } = await db.rpc("catat_penjualan_v2_otomatis_cuko", { p_kanal: f.elements.kanal.value, p_baris: payload, p_kemasan: kemasanOtomatis, p_diskon: dsk, p_komisi: kms, p_catatan: [f.elements.catatan.value.trim(), flash > 0 ? `Flash Sale ${rupiah(flash)}, voucher resto ${rupiah(voucher)}` : ""].filter(Boolean).join(" | ") || null });
       v2Busy = false; if (error) { btn.disabled = false; btn.textContent = "Simpan penjualan"; msg("Penjualan gagal disimpan: " + error.message, true); return; }
       await loadAll(); await renderSalesV2(); msg(`Penjualan #${data} berhasil dicatat.`);
     };

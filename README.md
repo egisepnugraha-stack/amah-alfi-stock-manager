@@ -70,3 +70,12 @@ Pada database Amah Alfi yang terhubung, delapan bahan kemasan Patch 35 sudah dit
 ## Patch 40 — TikTok Shop
 - Kanal TikTok Shop di Penjualan, komisi, dan harga paket.
 - Jalankan `15_patch40_tiktok_shop.sql` di Supabase SQL Editor.
+
+
+## Patch 41 — Stok boleh negatif untuk produksi dan penjualan
+- Produksi tetap memotong seluruh bahan sesuai resep meskipun stok bahan tidak cukup; jumlah stok bahan dapat menjadi negatif.
+- Penjualan produk jadi, komponen paket, dan kemasan tetap dapat disimpan meskipun stok tidak cukup; seluruh kuantitas pemakaian dicatat.
+- HPP dihitung atas seluruh kuantitas yang dipakai/dijual menggunakan HPP rata-rata yang berlaku. Nilai persediaan tidak dibuat negatif; stok negatif dicatat sebagai defisit kuantitas.
+- Pembelian berikutnya terlebih dahulu menutup defisit stok. Nilai persediaan baru hanya mengakui kuantitas yang tersisa setelah defisit tertutup, sehingga HPP rata-rata tidak melonjak karena stok negatif.
+- Tidak mengubah resep, harga jual, rumus otomatis kemasan, atau tampilan utama.
+- Migrasi database Patch 41 telah diterapkan pada Supabase yang terhubung.
